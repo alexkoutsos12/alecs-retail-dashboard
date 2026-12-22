@@ -147,6 +147,23 @@ export const appModules: AppModule[] = [
     ],
   },
   {
+    id: "mens-nike-planner",
+    name: "Men's Nike Planner",
+    description:
+      "Men's Nike by model family — annual sell-through vs. on hand and on order, with buy-more / cool-off signals, from the RICS Stock Status.",
+    firestoreModule: "mens-nike-planner",
+    navItems: [
+      { label: "Planner", href: "/mens-nike-planner/planner", icon: "Boxes" },
+      {
+        label: "Import Stock",
+        href: "/mens-nike-planner/import",
+        icon: "Upload",
+      },
+    ],
+    importRoute: "/mens-nike-planner/import",
+    reportRoutes: [{ label: "Planner →", href: "/mens-nike-planner/planner" }],
+  },
+  {
     id: "perk-inventory",
     name: "Perk Inventory",
     description:

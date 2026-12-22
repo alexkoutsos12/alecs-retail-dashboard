@@ -18,6 +18,7 @@ import {
   ClipboardList,
   Percent,
   Footprints,
+  Boxes,
   Settings,
   LogOut,
   X,
@@ -35,6 +36,7 @@ const ICON_MAP: Record<string, LucideIcon> = {
   ClipboardList,
   Percent,
   Footprints,
+  Boxes,
 };
 
 interface SidebarProps {
