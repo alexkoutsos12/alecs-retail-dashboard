@@ -537,7 +537,10 @@ function ColorwayRow({
               className={`inline-block w-1.5 h-1.5 rounded-full mr-1.5 align-middle ${m.dot}`}
             />
           )}
-          {sku.color || sku.description || sku.sku}
+          {sku.color || sku.description || "—"}{" "}
+          <span className="text-brand-text/40 font-mono text-[11px]">
+            {sku.sku}
+          </span>
         </div>
         <Metric v={sku.sold} />
         <Metric v={sku.onHand} muted />
@@ -642,22 +645,6 @@ function SizeSummary({ skus }: { skus: PlannerSku[] }) {
           </thead>
           <tbody>
             <tr>
-              <td className="pr-3 py-0.5 text-right text-brand-text/50">Sold</td>
-              {cols.map((c, i) => (
-                <td
-                  key={c.code}
-                  className={`px-1.5 py-1 text-center tabular-nums ${heat(c.sold, "sold")} ${
-                    !c.inRun && i === inRun.length ? "border-l-2 border-brand-cream-dark" : ""
-                  }`}
-                >
-                  {c.sold || ""}
-                </td>
-              ))}
-              <td className="pl-3 py-1 text-center tabular-nums font-semibold border-l border-brand-cream-dark">
-                {totSo}
-              </td>
-            </tr>
-            <tr>
               <td className="pr-3 py-0.5 text-right text-brand-text/50">On hand</td>
               {cols.map((c, i) => {
                 const gap = c.onHand + c.onOrder === 0 && c.sold > 0;
@@ -674,6 +661,22 @@ function SizeSummary({ skus }: { skus: PlannerSku[] }) {
               })}
               <td className="pl-3 py-1 text-center tabular-nums font-semibold border-l border-brand-cream-dark">
                 {totOh}
+              </td>
+            </tr>
+            <tr>
+              <td className="pr-3 py-0.5 text-right text-brand-text/50">Sold</td>
+              {cols.map((c, i) => (
+                <td
+                  key={c.code}
+                  className={`px-1.5 py-1 text-center tabular-nums ${heat(c.sold, "sold")} ${
+                    !c.inRun && i === inRun.length ? "border-l-2 border-brand-cream-dark" : ""
+                  }`}
+                >
+                  {c.sold || ""}
+                </td>
+              ))}
+              <td className="pl-3 py-1 text-center tabular-nums font-semibold border-l border-brand-cream-dark">
+                {totSo}
               </td>
             </tr>
             <tr className="text-brand-text/50">
@@ -758,22 +761,6 @@ function SizeGrid({ sku }: { sku: PlannerSku }) {
               </td>
             </tr>
             <tr>
-              <td className="pr-2 py-0.5 text-brand-text/40 text-right">Sold</td>
-              {cols.map((s, i) => (
-                <td
-                  key={s.code}
-                  className={`px-2 py-0.5 text-center tabular-nums ${heat(s.sold, "sold")} ${
-                    !s.inRun && i === inRun.length ? "border-l-2 border-brand-cream-dark" : ""
-                  }`}
-                >
-                  {s.sold || ""}
-                </td>
-              ))}
-              <td className="pl-3 py-0.5 text-center tabular-nums font-semibold border-l border-brand-cream-dark">
-                {soldTot}
-              </td>
-            </tr>
-            <tr>
               <td className="pr-2 py-0.5 text-brand-text/40 text-right">On hand</td>
               {cols.map((s, i) => {
                 const gap = s.onHand + s.onOrder === 0 && s.sold > 0;
@@ -790,6 +777,22 @@ function SizeGrid({ sku }: { sku: PlannerSku }) {
               })}
               <td className="pl-3 py-0.5 text-center tabular-nums font-semibold border-l border-brand-cream-dark">
                 {ohTot}
+              </td>
+            </tr>
+            <tr>
+              <td className="pr-2 py-0.5 text-brand-text/40 text-right">Sold</td>
+              {cols.map((s, i) => (
+                <td
+                  key={s.code}
+                  className={`px-2 py-0.5 text-center tabular-nums ${heat(s.sold, "sold")} ${
+                    !s.inRun && i === inRun.length ? "border-l-2 border-brand-cream-dark" : ""
+                  }`}
+                >
+                  {s.sold || ""}
+                </td>
+              ))}
+              <td className="pl-3 py-0.5 text-center tabular-nums font-semibold border-l border-brand-cream-dark">
+                {soldTot}
               </td>
             </tr>
             <tr>
