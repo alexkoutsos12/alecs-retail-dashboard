@@ -46,8 +46,9 @@ export interface PlannerSku {
 
 export interface PlannerProfile {
   id: string;
-  name: string;
+  name: string; // display name, e.g. "Men's Nike"
   firestoreModule: string;
+  basePath: string; // route base, e.g. "/mens-nike-planner"
   storageName: string; // json filename under reports/{id}/
   // Size run, in RICS code units (size * 10), inclusive.
   runMin: number;

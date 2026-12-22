@@ -1,13 +1,15 @@
 import type { PlannerProfile } from "./types";
 
 // Broad category from a RICS class name (already stripped of its "NNN-" code).
-function mensCategory(className: string): string {
+// Shared by the men's and women's Nike profiles (class names differ only by a
+// "W" / "WOS" / "W's" prefix, which these keywords ignore).
+function nikeCategory(className: string): string {
   const u = className.toUpperCase();
-  if (/FASH|RETRO|CLASSIC|CASUAL|COURT/.test(u)) return "Lifestyle";
+  if (/FASH|RETRO|CLASSIC|CASUAL|COURT|LEISURE/.test(u)) return "Lifestyle";
   if (/FORCE/.test(u)) return "Lifestyle";
   if (/BASKETBALL|BBALL/.test(u)) return "Basketball";
   if (/RUN/.test(u)) return "Running";
-  if (/CROSS\s*TRAIN|TRAINER|TRAINING/.test(u)) return "Training";
+  if (/CROSS\s*TRAIN|TRAINER|TRAINING|FITNESS/.test(u)) return "Training";
   if (/SLIDE|THON|SANDAL/.test(u)) return "Slides";
   if (/SOCCER/.test(u)) return "Soccer";
   if (/FOOTBALL|LAX/.test(u)) return "Football/Lax";
@@ -22,7 +24,7 @@ function mensCategory(className: string): string {
 // Ordered family rules — first match wins. Merges generations and colorway
 // variants into one model family (the grouping key). Anything unmatched falls
 // back to its own cleaned description, so every style still groups sensibly.
-const MENS_FAMILY_RULES: [RegExp, string][] = [
+const NIKE_FAMILY_RULES: [RegExp, string][] = [
   // Air Force 1 (keep High/Mid separate from the low '07/LV8)
   [/AIR FORCE 1 HIGH|FORCE 1 HIGH|AF1 HIGH/, "Air Force 1 High"],
   [/AIR FORCE 1 MID|FORCE 1 MID|AF1 MID/, "Air Force 1 Mid"],
@@ -133,11 +135,29 @@ export const MENS_NIKE: PlannerProfile = {
   id: "mens-nike",
   name: "Men's Nike",
   firestoreModule: "mens-nike-planner",
+  basePath: "/mens-nike-planner",
   storageName: "mens-nike-stock.json",
   runMin: 70, // size 7.0
   runMax: 150, // size 15.0
-  familyRules: MENS_FAMILY_RULES,
-  categoryOf: mensCategory,
+  familyRules: NIKE_FAMILY_RULES,
+  categoryOf: nikeCategory,
+  buyCoverage: 0.6,
+  coolCoverage: 1.5,
+  minSoldForSignal: 4,
+  deadStockDays: 365,
+  deadStockMaxSold: 2,
+};
+
+export const WOMENS_NIKE: PlannerProfile = {
+  id: "womens-nike",
+  name: "Women's Nike",
+  firestoreModule: "womens-nike-planner",
+  basePath: "/womens-nike-planner",
+  storageName: "womens-nike-stock.json",
+  runMin: 50, // size 5.0
+  runMax: 120, // size 12.0
+  familyRules: NIKE_FAMILY_RULES, // same Nike models; unknowns fall back by name
+  categoryOf: nikeCategory,
   buyCoverage: 0.6,
   coolCoverage: 1.5,
   minSoldForSignal: 4,
