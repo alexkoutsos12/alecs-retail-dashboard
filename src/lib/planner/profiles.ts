@@ -30,6 +30,7 @@ const NIKE_FAMILY_RULES: [RegExp, string][] = [
   [/AIR FORCE 1 MID|FORCE 1 MID|AF1 MID/, "Air Force 1 Mid"],
   [/AIR FORCE 1|FORCE 1|\bAF1\b|FORCE LOW/, "Air Force 1"],
   [/BIG NIKE/, "Big Nike"],
+  [/GAMMA FORCE/, "Gamma Force"],
   // Air Max family (specific before generic)
   [/AIR MAX 270/, "Air Max 270"],
   [/AIR MAX 90/, "Air Max 90"],
@@ -67,6 +68,7 @@ const NIKE_FAMILY_RULES: [RegExp, string][] = [
   [/DOWNSHIFTER/, "Downshifter"],
   [/FLEX EXPERIENCE/, "Flex Experience"],
   [/RUN SWIFT/, "Run Swift"],
+  [/RUN DEFY|\bDEFY\b/, "Run Defy"],
   [/QUEST/, "Quest"],
   [/RENEW/, "Renew Run"],
   // Basketball
