@@ -39,7 +39,9 @@ const MENS_FAMILY_RULES: [RegExp, string][] = [
   [/AIR MAX SYS|AIR MAX SC|AIR MAX AP|AIR MAX INTERLOCK/, "Air Max (Entry)"],
   [/AIR MAX/, "Air Max (Other)"],
   // Lifestyle / retro
-  [/DUNK/, "Dunk"],
+  [/DUNK HIGH|DUNK HI\b/, "Dunk High"],
+  [/DUNK MID/, "Dunk Mid"],
+  [/DUNK LOW|DUNK/, "Dunk Low"],
   [/CORTEZ/, "Cortez"],
   [/COURT VISION/, "Court Vision"],
   [/COURT LEGACY/, "Court Legacy"],
