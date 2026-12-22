@@ -85,7 +85,7 @@ const MENS_FAMILY_RULES: [RegExp, string][] = [
   [/REACX|REAX/, "Reax"],
   [/\bIMPACT\b/, "Impact"],
   // Slides / sandals
-  [/VICTORI/, "Victori One Slide"],
+  [/VICTORI|VICTORY ONE/, "Victori One Slide"],
   [/OFFCOURT/, "Offcourt Slide"],
   [/BENASSI/, "Benassi Slide"],
   [/KAWA/, "Kawa Slide"],
