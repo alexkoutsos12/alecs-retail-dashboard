@@ -23,7 +23,8 @@ function mensCategory(className: string): string {
 // variants into one model family (the grouping key). Anything unmatched falls
 // back to its own cleaned description, so every style still groups sensibly.
 const MENS_FAMILY_RULES: [RegExp, string][] = [
-  // Air Force 1 (keep Mid separate from the low '07/LV8)
+  // Air Force 1 (keep High/Mid separate from the low '07/LV8)
+  [/AIR FORCE 1 HIGH|FORCE 1 HIGH|AF1 HIGH/, "Air Force 1 High"],
   [/AIR FORCE 1 MID|FORCE 1 MID|AF1 MID/, "Air Force 1 Mid"],
   [/AIR FORCE 1|FORCE 1|\bAF1\b|FORCE LOW/, "Air Force 1"],
   [/BIG NIKE/, "Big Nike"],
@@ -81,6 +82,8 @@ const MENS_FAMILY_RULES: [RegExp, string][] = [
   [/MC TRAINER/, "MC Trainer"],
   [/SUPER\s?REP/, "SuperRep"],
   [/FREE METCON/, "Free Metcon"],
+  [/REACX|REAX/, "Reax"],
+  [/\bIMPACT\b/, "Impact"],
   // Slides / sandals
   [/VICTORI/, "Victori One Slide"],
   [/OFFCOURT/, "Offcourt Slide"],
@@ -94,11 +97,13 @@ const MENS_FAMILY_RULES: [RegExp, string][] = [
   [/DIAMOND (ELITE|CLUTCH|STORM|VARSITY)/, "Diamond (Other)"],
   [/FORCE TROUT|\bTROUT\b/, "Force Trout"],
   [/FORCE ZOOM/, "Force Zoom"],
+  [/VAPOR ULTRAFLY/, "Vapor Ultrafly"],
   [/KEYSTONE/, "Keystone"],
   [/\bMVP\b/, "MVP"],
   [/\bRIVAL\b/, "Rival"],
   [/RIBBIE/, "Ribbie"],
-  [/HUARACHE (EDGE|ELITE|KEYSTONE|TURF|2KFILTH|VARSITY)|ALPHA HUARACHE/, "Alpha Huarache"],
+  // Alpha Huarache — tolerate the HURACHE / HUAR abbreviations in RICS.
+  [/ALPHA HU\w+|HUARACHE (EDGE|ELITE|KEYSTONE|TURF|2KFILTH|VARSITY)/, "Alpha Huarache"],
   // Football / lacrosse
   [/ALPHA MENACE/, "Alpha Menace"],
   [/VAPOR (EDGE|UNTOUCHABLE|SHARK|VARSITY)/, "Vapor (Football)"],
@@ -106,11 +111,17 @@ const MENS_FAMILY_RULES: [RegExp, string][] = [
   [/FORCE SAVAGE/, "Force Savage"],
   // Soccer
   [/TIEMPO|LEGEND/, "Tiempo Legend"],
-  [/MERCURIAL|SUPERFLY|\bVAPOR\b.*\bFG\b/, "Mercurial"],
+  [
+    /MERCURIAL|SUPERFLY|ZM MERC|MERC VAP|VAPOR \d+ (CLUB|ACADEMY|PRO|ELITE)|\bVAPOR\b.*\bFG\b/,
+    "Mercurial",
+  ],
   [/PHANTOM/, "Phantom"],
   [/PREMIER/, "Premier"],
   // Tennis / court
-  [/VAPOR.*(TENNIS|CAGE|PRO)|COURT LITE|ZOOM.*TENNIS|GP CHALLENGE/, "Tennis"],
+  [
+    /VAPOR.*(TENNIS|CAGE)|COURT (LITE|VAPOR)|ZOOM VAPOR|ZOOM.*TENNIS|GP CHALLENGE|NIKECOURT/,
+    "Tennis",
+  ],
   [/PICKLE/, "Pickleball"],
   // Running other
   [/HUARACHE/, "Huarache"],

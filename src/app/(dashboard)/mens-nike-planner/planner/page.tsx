@@ -14,6 +14,7 @@ import {
 } from "firebase/firestore";
 import { ref as storageRef, getDownloadURL } from "firebase/storage";
 import { MENS_NIKE } from "@/lib/planner/profiles";
+import { resolveFamily } from "@/lib/planner/parseStock";
 import type { PlannerSku, SizeCell, Signal } from "@/lib/planner/types";
 
 const MODULE = MENS_NIKE.firestoreModule;
@@ -184,10 +185,13 @@ export default function MensNikePlannerPage() {
   }, [skus, categoryFilter, signalFilter, search]);
 
   const families = useMemo<FamilyGroup[]>(() => {
+    // Resolve the family at render time (not from the stored value) so family
+    // rule changes take effect on redeploy without re-importing.
     const byFam = new Map<string, PlannerSku[]>();
     for (const k of filtered) {
-      if (!byFam.has(k.styleFamily)) byFam.set(k.styleFamily, []);
-      byFam.get(k.styleFamily)!.push(k);
+      const fam = resolveFamily(k.description, k.className, MENS_NIKE.familyRules);
+      if (!byFam.has(fam)) byFam.set(fam, []);
+      byFam.get(fam)!.push(k);
     }
     const groups: FamilyGroup[] = [...byFam.entries()].map(([family, list]) => {
       const a = agg(list);
