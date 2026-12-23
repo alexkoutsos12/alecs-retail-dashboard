@@ -200,6 +200,25 @@ export const appModules: AppModule[] = [
     reportRoutes: [{ label: "Planner →", href: "/mens-hoka-planner/planner" }],
   },
   {
+    id: "womens-hoka-planner",
+    name: "Women's Hoka Planner",
+    description:
+      "Women's Hoka by model version (Clifton 10 vs 11 kept apart) — annual sell-through vs. on hand and on order, with buy-more / cool-off signals, from the RICS Stock Status.",
+    firestoreModule: "womens-hoka-planner",
+    navItems: [
+      { label: "Planner", href: "/womens-hoka-planner/planner", icon: "Boxes" },
+      {
+        label: "Import Stock",
+        href: "/womens-hoka-planner/import",
+        icon: "Upload",
+      },
+    ],
+    importRoute: "/womens-hoka-planner/import",
+    reportRoutes: [
+      { label: "Planner →", href: "/womens-hoka-planner/planner" },
+    ],
+  },
+  {
     id: "perk-inventory",
     name: "Perk Inventory",
     description:

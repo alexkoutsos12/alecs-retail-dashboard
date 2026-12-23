@@ -223,3 +223,20 @@ export const MENS_HOKA: PlannerProfile = {
   deadStockDays: 365,
   deadStockMaxSold: 2,
 };
+
+export const WOMENS_HOKA: PlannerProfile = {
+  id: "womens-hoka",
+  name: "Women's Hoka",
+  firestoreModule: "womens-hoka-planner",
+  basePath: "/womens-hoka-planner",
+  storageName: "womens-hoka-stock.json",
+  runMin: 50, // size 5.0
+  runMax: 120, // size 12.0
+  familyOf: hokaFamily,
+  categoryOf: shoeCategory,
+  buyCoverage: 0.6,
+  coolCoverage: 1.5,
+  minSoldForSignal: 4,
+  deadStockDays: 365,
+  deadStockMaxSold: 2,
+};
