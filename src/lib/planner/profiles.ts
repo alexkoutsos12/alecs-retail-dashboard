@@ -176,6 +176,7 @@ const nikeFamily = (summary: string, className: string) =>
 export const MENS_NIKE: PlannerProfile = {
   id: "mens-nike",
   name: "Men's Nike",
+  brand: "NIKE",
   firestoreModule: "mens-nike-planner",
   basePath: "/mens-nike-planner",
   storageName: "mens-nike-stock.json",
@@ -193,6 +194,7 @@ export const MENS_NIKE: PlannerProfile = {
 export const WOMENS_NIKE: PlannerProfile = {
   id: "womens-nike",
   name: "Women's Nike",
+  brand: "NIKE",
   firestoreModule: "womens-nike-planner",
   basePath: "/womens-nike-planner",
   storageName: "womens-nike-stock.json",
@@ -210,6 +212,7 @@ export const WOMENS_NIKE: PlannerProfile = {
 export const MENS_HOKA: PlannerProfile = {
   id: "mens-hoka",
   name: "Men's Hoka",
+  brand: "HOKA",
   firestoreModule: "mens-hoka-planner",
   basePath: "/mens-hoka-planner",
   storageName: "mens-hoka-stock.json",
@@ -227,6 +230,7 @@ export const MENS_HOKA: PlannerProfile = {
 export const WOMENS_HOKA: PlannerProfile = {
   id: "womens-hoka",
   name: "Women's Hoka",
+  brand: "HOKA",
   firestoreModule: "womens-hoka-planner",
   basePath: "/womens-hoka-planner",
   storageName: "womens-hoka-stock.json",

@@ -6,7 +6,7 @@ import type {
   PlannerProfile,
   SizeCell,
 } from "./types";
-import { sizeLabel, coverageOf, computeSignal } from "./parseStock";
+import { sizeLabel, coverageOf, computeSignal, assertBrand } from "./parseStock";
 
 /**
  * Generic RICS Purchase Order parser for the buying planner.
@@ -73,7 +73,8 @@ interface Accum {
 }
 
 export async function parsePurchaseOrders(
-  buffer: ArrayBuffer
+  buffer: ArrayBuffer,
+  profile?: PlannerProfile
 ): Promise<OnOrderSku[]> {
   // raw:true keeps a date-formatted PO name ("04-01-2027") as literal text.
   const wb = XLSX.read(buffer, { type: "array", raw: true });
@@ -81,6 +82,7 @@ export async function parsePurchaseOrders(
   const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(ws, {
     defval: null,
   });
+  if (profile) assertBrand(rows, profile.brand);
   const keyOf = (row: Record<string, unknown>, name: string): unknown => {
     for (const k of Object.keys(row))
       if (k.replace(/^\ufeff/, "").trim() === name) return row[k];

@@ -27,6 +27,48 @@ export function sizeLabel(code: number): string {
   return Number.isInteger(size) ? String(size) : size.toFixed(1);
 }
 
+/** Read a column value by header name, tolerating a BOM / whitespace. */
+export function columnValue(
+  row: Record<string, unknown>,
+  name: string
+): unknown {
+  for (const k of Object.keys(row)) {
+    if (k.replace(/^\ufeff/, "").trim() === name) return row[k];
+  }
+  return null;
+}
+
+/**
+ * Guard against importing the wrong brand's export into a planner (e.g. a Nike
+ * PO into a Hoka planner). RICS exports carry the vendor in a Supplier /
+ * SupplierName column; if none of the sampled rows mention the profile's brand,
+ * throw a clear, actionable error instead of silently blending the data.
+ */
+export function assertBrand(
+  rows: Record<string, unknown>[],
+  brand: string
+): void {
+  if (!brand || rows.length === 0) return;
+  const want = brand.toUpperCase();
+  let total = 0;
+  let match = 0;
+  let sample = "";
+  for (const row of rows.slice(0, 400)) {
+    const a = String(columnValue(row, "SupplierName") ?? "").trim();
+    const b = String(columnValue(row, "Supplier") ?? "").trim();
+    const sup = (a || b).toUpperCase();
+    if (!sup) continue;
+    total++;
+    if (sup.includes(want)) match++;
+    else if (!sample) sample = sup;
+  }
+  if (total >= 3 && match === 0) {
+    throw new Error(
+      `This looks like a "${sample}" export, not ${brand}. Please upload the ${brand} report on this planner.`
+    );
+  }
+}
+
 function titleCase(s: string): string {
   return s
     .toLowerCase()
@@ -112,12 +154,10 @@ export async function parseStockStatus(
     defval: null,
   });
 
-  const keyOf = (row: Record<string, unknown>, name: string): unknown => {
-    for (const k of Object.keys(row)) {
-      if (k.replace(/^\ufeff/, "").trim() === name) return row[k];
-    }
-    return null;
-  };
+  assertBrand(rows, profile.brand);
+
+  const keyOf = (row: Record<string, unknown>, name: string): unknown =>
+    columnValue(row, name);
 
   const bySku = new Map<string, RawAccum>();
   const total = rows.length;

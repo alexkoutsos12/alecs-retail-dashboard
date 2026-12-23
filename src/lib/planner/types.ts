@@ -75,6 +75,7 @@ export interface PlannerSku {
 export interface PlannerProfile {
   id: string;
   name: string; // display name, e.g. "Men's Nike"
+  brand: string; // supplier keyword guard, e.g. "NIKE" / "HOKA"
   firestoreModule: string;
   basePath: string; // route base, e.g. "/mens-nike-planner"
   storageName: string; // json filename under reports/{id}/

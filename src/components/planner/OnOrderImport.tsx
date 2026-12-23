@@ -153,7 +153,7 @@ export default function OnOrderImport({
     try {
       const buffer = await selectedFile.arrayBuffer();
       const docRef = doc(collection(db, "reports"));
-      const skus: OnOrderSku[] = await parsePurchaseOrders(buffer);
+      const skus: OnOrderSku[] = await parsePurchaseOrders(buffer, profile);
       if (skus.length === 0) {
         throw new Error(
           "No open purchase orders found. Make sure this is a RICS Purchase Orders CSV export."
