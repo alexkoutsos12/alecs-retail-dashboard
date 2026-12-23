@@ -13,7 +13,6 @@ import {
   getDocs,
 } from "firebase/firestore";
 import { ref as storageRef, getDownloadURL } from "firebase/storage";
-import { resolveFamily } from "@/lib/planner/parseStock";
 import type {
   PlannerSku,
   SizeCell,
@@ -88,6 +87,7 @@ interface FamilyGroup {
   family: string;
   category: string;
   skus: PlannerSku[];
+  colorGroups: ColorGroup[];
   sold: number;
   onHand: number;
   onOrder: number;
@@ -96,12 +96,40 @@ interface FamilyGroup {
   deadCount: number;
 }
 
+// A single colorway (same shoe + same color), possibly spanning several width
+// SKUs (Regular / Wide / X-Wide), which Hoka sells as separate SKUs.
+interface ColorGroup {
+  key: string;
+  color: string;
+  skus: PlannerSku[]; // one per width, width-sorted
+  sold: number;
+  onHand: number;
+  onOrder: number;
+  coverage: number;
+  signal: Signal;
+}
+
 function agg(skus: PlannerSku[]) {
   const sold = skus.reduce((s, k) => s + k.sold, 0);
   const onHand = skus.reduce((s, k) => s + k.onHand, 0);
   const onOrder = skus.reduce((s, k) => s + k.onOrder, 0);
   return { sold, onHand, onOrder, coverage: coverageOf(onHand, onOrder, sold) };
 }
+
+/** Width label parsed from a style's description. */
+function widthLabel(sku: PlannerSku): string {
+  const d = sku.description.toUpperCase();
+  if (/X[- ]?WIDE|\bXW\b/.test(d)) return "X-Wide";
+  if (/\bWIDE\b|\bWID\b|\bWI\b|\b[2-6]E\b|\bE{2,4}\b/.test(d)) return "Wide";
+  if (/\bNARROW\b/.test(d)) return "Narrow";
+  return "Regular";
+}
+const WIDTH_RANK: Record<string, number> = {
+  Regular: 0,
+  Wide: 1,
+  "X-Wide": 2,
+  Narrow: 3,
+};
 
 interface ReportMeta {
   id: string;
@@ -196,16 +224,41 @@ export default function PlannerView({ profile }: { profile: PlannerProfile }) {
     // rule changes take effect on redeploy without re-importing.
     const byFam = new Map<string, PlannerSku[]>();
     for (const k of filtered) {
-      const fam = resolveFamily(k.description, k.className, profile.familyRules);
+      const fam = profile.familyOf(k.description, k.className);
       if (!byFam.has(fam)) byFam.set(fam, []);
       byFam.get(fam)!.push(k);
     }
     const groups: FamilyGroup[] = [...byFam.entries()].map(([family, list]) => {
       const a = agg(list);
+      // Combine width SKUs (Regular/Wide/X-Wide) of the same color into one
+      // colorway, so the same shoe + color reads as a single entry.
+      const byColor = new Map<string, PlannerSku[]>();
+      for (const k of list) {
+        const ckey = (k.color || k.description || k.sku).toUpperCase();
+        if (!byColor.has(ckey)) byColor.set(ckey, []);
+        byColor.get(ckey)!.push(k);
+      }
+      const colorGroups: ColorGroup[] = [...byColor.entries()]
+        .map(([ckey, cs]) => {
+          const ca = agg(cs);
+          return {
+            key: `${family}::${ckey}`,
+            color: cs[0].color || cs[0].description || cs[0].sku,
+            skus: [...cs].sort(
+              (x, y) =>
+                (WIDTH_RANK[widthLabel(x)] ?? 9) -
+                (WIDTH_RANK[widthLabel(y)] ?? 9)
+            ),
+            ...ca,
+            signal: familySignal(profile, ca.sold, ca.coverage),
+          };
+        })
+        .sort((x, y) => y.sold - x.sold);
       return {
         family,
         category: list[0].category,
         skus: [...list].sort((x, y) => y.sold - x.sold),
+        colorGroups,
         ...a,
         signal: familySignal(profile, a.sold, a.coverage),
         deadCount: list.filter((k) => k.signal === "dead").length,
@@ -484,8 +537,8 @@ function FamilyBox({
             {fg.family}
           </span>{" "}
           <span className="font-body font-normal text-brand-text/40 text-xs">
-            · {fg.category} · {fg.skus.length} colorway
-            {fg.skus.length === 1 ? "" : "s"}
+            · {fg.category} · {fg.colorGroups.length} colorway
+            {fg.colorGroups.length === 1 ? "" : "s"}
             {fg.deadCount > 0 ? ` · ${fg.deadCount} dead` : ""}
           </span>
         </div>
@@ -503,12 +556,12 @@ function FamilyBox({
       {open && (
         <div className="border-t border-brand-cream-dark">
           <SizeSummary skus={fg.skus} />
-          {fg.skus.map((sku) => (
-            <ColorwayRow
-              key={sku.sku}
-              sku={sku}
-              open={expandedSkus.has(sku.sku)}
-              onToggle={() => onToggleSku(sku.sku)}
+          {fg.colorGroups.map((cg) => (
+            <ColorGroupRow
+              key={cg.key}
+              cg={cg}
+              open={expandedSkus.has(cg.key)}
+              onToggle={() => onToggleSku(cg.key)}
             />
           ))}
         </div>
@@ -517,16 +570,18 @@ function FamilyBox({
   );
 }
 
-function ColorwayRow({
-  sku,
+function ColorGroupRow({
+  cg,
   open,
   onToggle,
 }: {
-  sku: PlannerSku;
+  cg: ColorGroup;
   open: boolean;
   onToggle: () => void;
 }) {
-  const m = SIGNAL_META[sku.signal];
+  const m = SIGNAL_META[cg.signal];
+  const multi = cg.skus.length > 1;
+  const lastReceived = Math.min(...cg.skus.map((s) => s.daysLastReceived));
   return (
     <>
       <div
@@ -544,26 +599,38 @@ function ColorwayRow({
               className={`inline-block w-1.5 h-1.5 rounded-full mr-1.5 align-middle ${m.dot}`}
             />
           )}
-          {sku.color || sku.description || "—"}{" "}
-          <span className="text-brand-text/40 font-mono text-[11px]">
-            {sku.sku}
-          </span>
+          {cg.color || "—"}{" "}
+          {multi ? (
+            <span className="text-brand-text/40 text-[11px]">
+              · {cg.skus.length} widths
+            </span>
+          ) : (
+            <span className="text-brand-text/40 font-mono text-[11px]">
+              {cg.skus[0].sku}
+            </span>
+          )}
         </div>
-        <Metric v={sku.sold} />
-        <Metric v={sku.onHand} muted />
-        <Metric v={sku.onOrder} muted />
+        <Metric v={cg.sold} />
+        <Metric v={cg.onHand} muted />
+        <Metric v={cg.onOrder} muted />
         <div className="text-right tabular-nums text-brand-text/60">
-          {fmtCov(sku.sold, sku.coverage)}
+          {fmtCov(cg.sold, cg.coverage)}
         </div>
         <div className="text-right text-[10px] text-brand-text/40">
-          {sku.daysLastReceived > 365
-            ? `${Math.round(sku.daysLastReceived / 365)}y old`
-            : `${sku.daysLastReceived}d`}
+          {lastReceived > 365
+            ? `${Math.round(lastReceived / 365)}y old`
+            : `${lastReceived}d`}
         </div>
       </div>
       {open && (
         <div className="border-t border-brand-cream">
-          <SizeGrid sku={sku} />
+          {cg.skus.map((sku) => (
+            <SizeGrid
+              key={sku.sku}
+              sku={sku}
+              width={multi ? widthLabel(sku) : undefined}
+            />
+          ))}
         </div>
       )}
     </>
@@ -715,7 +782,7 @@ function SizeSummary({ skus }: { skus: PlannerSku[] }) {
 
 // ─── Per-colorway size grid ──────────────────────────────────────────────────
 
-function SizeGrid({ sku }: { sku: PlannerSku }) {
+function SizeGrid({ sku, width }: { sku: PlannerSku; width?: string }) {
   const inRun = sku.sizes.filter((s) => s.inRun);
   const other = sku.sizes.filter((s) => !s.inRun);
   const cols: SizeCell[] = [...inRun, ...other];
@@ -723,8 +790,11 @@ function SizeGrid({ sku }: { sku: PlannerSku }) {
   const soldTot = sku.sizes.reduce((a, s) => a + s.sold, 0);
   const ooTot = sku.sizes.reduce((a, s) => a + s.onOrder, 0);
   return (
-    <div className="bg-brand-cream/30 px-4 py-3">
+    <div className="bg-brand-cream/30 px-4 py-3 border-t border-brand-cream first:border-t-0">
       <div className="flex flex-wrap gap-4 text-xs font-body text-brand-text/50 mb-2">
+        {width && (
+          <span className="font-semibold text-brand-green">{width}</span>
+        )}
         <span>
           SKU <span className="text-brand-text/70">{sku.sku}</span>
         </span>

@@ -53,8 +53,10 @@ export interface PlannerProfile {
   // Size run, in RICS code units (size * 10), inclusive.
   runMin: number;
   runMax: number;
-  // First match wins; merges generations/variants into one family.
-  familyRules: [RegExp, string][];
+  // Resolve a style's model family (the grouping key) from its description +
+  // class. Nike merges generations (Pegasus 41/42 -> "Pegasus"); Hoka keeps
+  // the version (Clifton 10 vs Clifton 11). Each profile supplies its own.
+  familyOf: (summary: string, className: string) => string;
   categoryOf: (className: string) => string;
   // Signal thresholds.
   buyCoverage: number; // coverage below this and selling => Buy more

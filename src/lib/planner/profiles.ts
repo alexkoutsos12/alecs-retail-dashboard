@@ -1,16 +1,22 @@
 import type { PlannerProfile } from "./types";
+import { resolveFamily } from "./parseStock";
 
 // Broad category from a RICS class name (already stripped of its "NNN-" code).
-// Shared by the men's and women's Nike profiles (class names differ only by a
-// "W" / "WOS" / "W's" prefix, which these keywords ignore).
-function nikeCategory(className: string): string {
+// Shared across brands/segments — class names differ only by prefixes
+// ("W" / "WOS" / "Mens"), which these keywords ignore. Trail/Hiking/Walking
+// checks sit before Running so "Trail Running" lands in Trail.
+function shoeCategory(className: string): string {
   const u = className.toUpperCase();
   if (/FASH|RETRO|CLASSIC|CASUAL|COURT|LEISURE/.test(u)) return "Lifestyle";
   if (/FORCE/.test(u)) return "Lifestyle";
   if (/BASKETBALL|BBALL/.test(u)) return "Basketball";
+  if (/TRAIL/.test(u)) return "Trail";
+  if (/HIK/.test(u)) return "Hiking";
+  if (/WALK/.test(u)) return "Walking";
+  if (/BOOT/.test(u)) return "Boots";
   if (/RUN/.test(u)) return "Running";
   if (/CROSS\s*TRAIN|TRAINER|TRAINING|FITNESS/.test(u)) return "Training";
-  if (/SLIDE|THON|SANDAL/.test(u)) return "Slides";
+  if (/SLIDE|THON|SANDAL|FLIP/.test(u)) return "Slides";
   if (/SOCCER/.test(u)) return "Soccer";
   if (/FOOTBALL|LAX/.test(u)) return "Football/Lax";
   if (/BASEBALL|SOFTBALL/.test(u)) return "Baseball";
@@ -19,6 +25,37 @@ function nikeCategory(className: string): string {
   if (/GOLF/.test(u)) return "Golf";
   if (/TURF/.test(u)) return "Turf";
   return className ? className : "Other";
+}
+
+// ── Hoka family resolver ─────────────────────────────────────────────────────
+// Unlike Nike, Hoka keeps each VERSION as its own family (Clifton 10 vs 11):
+// once a new version drops the old one is bought out, so they're tracked apart.
+// We strip only width/fit tokens (Wide / X-Wide / 2E…) and merge those, keeping
+// the model name, its version number and the GTX (waterproof) variant.
+const HOKA_ACRONYMS = new Set([
+  "GTX", "ATR", "SR", "S/R", "TC", "GLM", "II", "III", "IV", "MCS", "RX",
+]);
+function hokaTitle(s: string): string {
+  return s
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) =>
+      HOKA_ACRONYMS.has(w) || /^\d/.test(w)
+        ? w
+        : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()
+    )
+    .join(" ");
+}
+function hokaFamily(summary: string, className: string): string {
+  let s = summary.toUpperCase().trim();
+  s = s.replace(/\b(X[- ]?WIDE|WIDE|WID|NARROW|[2-6]E|E{2,4}|WI)\b/g, " ");
+  s = s.replace(/\s+(M|W)\s*$/, ""); // trailing gender letter
+  s = s.replace(/\s+/g, " ").trim();
+  if (!s) {
+    const cn = className.replace(/^\d+\s*-\s*/, "").trim().toUpperCase();
+    return cn ? hokaTitle(cn) : "Uncategorized";
+  }
+  return hokaTitle(s);
 }
 
 // Ordered family rules — first match wins. Merges generations and colorway
@@ -133,6 +170,9 @@ const NIKE_FAMILY_RULES: [RegExp, string][] = [
   [/HUARACHE/, "Huarache"],
 ];
 
+const nikeFamily = (summary: string, className: string) =>
+  resolveFamily(summary, className, NIKE_FAMILY_RULES);
+
 export const MENS_NIKE: PlannerProfile = {
   id: "mens-nike",
   name: "Men's Nike",
@@ -141,8 +181,8 @@ export const MENS_NIKE: PlannerProfile = {
   storageName: "mens-nike-stock.json",
   runMin: 70, // size 7.0
   runMax: 150, // size 15.0
-  familyRules: NIKE_FAMILY_RULES,
-  categoryOf: nikeCategory,
+  familyOf: nikeFamily,
+  categoryOf: shoeCategory,
   buyCoverage: 0.6,
   coolCoverage: 1.5,
   minSoldForSignal: 4,
@@ -158,8 +198,25 @@ export const WOMENS_NIKE: PlannerProfile = {
   storageName: "womens-nike-stock.json",
   runMin: 50, // size 5.0
   runMax: 120, // size 12.0
-  familyRules: NIKE_FAMILY_RULES, // same Nike models; unknowns fall back by name
-  categoryOf: nikeCategory,
+  familyOf: nikeFamily, // same Nike models; unknowns fall back by name
+  categoryOf: shoeCategory,
+  buyCoverage: 0.6,
+  coolCoverage: 1.5,
+  minSoldForSignal: 4,
+  deadStockDays: 365,
+  deadStockMaxSold: 2,
+};
+
+export const MENS_HOKA: PlannerProfile = {
+  id: "mens-hoka",
+  name: "Men's Hoka",
+  firestoreModule: "mens-hoka-planner",
+  basePath: "/mens-hoka-planner",
+  storageName: "mens-hoka-stock.json",
+  runMin: 70, // size 7.0
+  runMax: 160, // size 16.0
+  familyOf: hokaFamily, // keeps the version number; merges width variants
+  categoryOf: shoeCategory,
   buyCoverage: 0.6,
   coolCoverage: 1.5,
   minSoldForSignal: 4,

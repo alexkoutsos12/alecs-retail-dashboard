@@ -196,7 +196,7 @@ export async function parseStockStatus(
       sku,
       supplierSku: str(keyOf(row, "SupplierSKU")),
       description,
-      styleFamily: resolveFamily(description, className, profile.familyRules),
+      styleFamily: profile.familyOf(description, className),
       color: str(keyOf(row, "Color")),
       classCode,
       className,

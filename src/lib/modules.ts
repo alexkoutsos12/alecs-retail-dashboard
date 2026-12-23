@@ -183,6 +183,23 @@ export const appModules: AppModule[] = [
     ],
   },
   {
+    id: "mens-hoka-planner",
+    name: "Men's Hoka Planner",
+    description:
+      "Men's Hoka by model version (Clifton 10 vs 11 kept apart) — annual sell-through vs. on hand and on order, with buy-more / cool-off signals, from the RICS Stock Status.",
+    firestoreModule: "mens-hoka-planner",
+    navItems: [
+      { label: "Planner", href: "/mens-hoka-planner/planner", icon: "Boxes" },
+      {
+        label: "Import Stock",
+        href: "/mens-hoka-planner/import",
+        icon: "Upload",
+      },
+    ],
+    importRoute: "/mens-hoka-planner/import",
+    reportRoutes: [{ label: "Planner →", href: "/mens-hoka-planner/planner" }],
+  },
+  {
     id: "perk-inventory",
     name: "Perk Inventory",
     description:
