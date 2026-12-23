@@ -189,7 +189,7 @@ export default function PlannerView({ profile }: { profile: PlannerProfile }) {
         setSkus([]);
         return;
       }
-      setReport({ id: stockDoc.id, ...stockDoc.data } as ReportMeta);
+      setReport({ ...stockDoc.data, id: stockDoc.id } as ReportMeta);
       const stockUrl = await getDownloadURL(
         storageRef(storage, stockDoc.data.storagePath)
       );
