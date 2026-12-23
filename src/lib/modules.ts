@@ -159,6 +159,11 @@ export const appModules: AppModule[] = [
         href: "/mens-nike-planner/import",
         icon: "Upload",
       },
+      {
+        label: "Import On-Order",
+        href: "/mens-nike-planner/import-on-order",
+        icon: "Upload",
+      },
     ],
     importRoute: "/mens-nike-planner/import",
     reportRoutes: [{ label: "Planner →", href: "/mens-nike-planner/planner" }],
@@ -174,6 +179,11 @@ export const appModules: AppModule[] = [
       {
         label: "Import Stock",
         href: "/womens-nike-planner/import",
+        icon: "Upload",
+      },
+      {
+        label: "Import On-Order",
+        href: "/womens-nike-planner/import-on-order",
         icon: "Upload",
       },
     ],
@@ -195,6 +205,11 @@ export const appModules: AppModule[] = [
         href: "/mens-hoka-planner/import",
         icon: "Upload",
       },
+      {
+        label: "Import On-Order",
+        href: "/mens-hoka-planner/import-on-order",
+        icon: "Upload",
+      },
     ],
     importRoute: "/mens-hoka-planner/import",
     reportRoutes: [{ label: "Planner →", href: "/mens-hoka-planner/planner" }],
@@ -210,6 +225,11 @@ export const appModules: AppModule[] = [
       {
         label: "Import Stock",
         href: "/womens-hoka-planner/import",
+        icon: "Upload",
+      },
+      {
+        label: "Import On-Order",
+        href: "/womens-hoka-planner/import-on-order",
         icon: "Upload",
       },
     ],

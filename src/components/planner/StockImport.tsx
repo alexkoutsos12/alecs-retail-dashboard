@@ -105,11 +105,10 @@ export default function StockImport({
           orderBy("uploadedAt", "desc")
         )
       );
-      setCurrent(
-        snap.docs.length > 0
-          ? ({ id: snap.docs[0].id, ...snap.docs[0].data() } as ReportDoc)
-          : null
-      );
+      const stock = snap.docs
+        .map((d) => ({ id: d.id, ...d.data() } as ReportDoc & { kind?: string }))
+        .filter((r) => (r as { kind?: string }).kind !== "on-order");
+      setCurrent(stock[0] ?? null);
     } catch (err) {
       console.error("fetchCurrent error:", err);
     } finally {
@@ -191,11 +190,13 @@ export default function StockImport({
 
       setImportState("uploading");
 
-      // Replace any previous import — the planner shows the latest snapshot.
+      // Replace the previous STOCK import — the planner shows the latest
+      // snapshot. The on-order import is a separate report and is kept.
       const prev = await getDocs(
         query(collection(db, "reports"), where("module", "==", MODULE))
       );
       for (const d of prev.docs) {
+        if (d.data().kind === "on-order") continue;
         const sp = d.data().storagePath as string | undefined;
         if (sp) {
           try {

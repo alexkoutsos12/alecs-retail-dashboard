@@ -9,15 +9,17 @@ import {
   query,
   where,
   orderBy,
-  limit,
   getDocs,
 } from "firebase/firestore";
 import { ref as storageRef, getDownloadURL } from "firebase/storage";
+import { mergeOnOrder } from "@/lib/planner/parsePurchaseOrders";
 import type {
   PlannerSku,
   SizeCell,
   Signal,
   PlannerProfile,
+  OnOrderSku,
+  PurchaseOrder,
 } from "@/lib/planner/types";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -130,6 +132,10 @@ const WIDTH_RANK: Record<string, number> = {
   "X-Wide": 2,
   Narrow: 3,
 };
+function szLabel(code: number): string {
+  const n = code / 10;
+  return Number.isInteger(n) ? String(n) : n.toFixed(1);
+}
 
 interface ReportMeta {
   id: string;
@@ -169,28 +175,53 @@ export default function PlannerView({ profile }: { profile: PlannerProfile }) {
         query(
           collection(db, "reports"),
           where("module", "==", MODULE),
-          orderBy("uploadedAt", "desc"),
-          limit(1)
+          orderBy("uploadedAt", "desc")
         )
       );
-      if (snap.docs.length === 0) {
+      const docs = snap.docs.map((d) => ({
+        id: d.id,
+        data: d.data() as ReportMeta & { kind?: string },
+      }));
+      const stockDoc = docs.find((d) => d.data.kind !== "on-order");
+      const ooDoc = docs.find((d) => d.data.kind === "on-order");
+      if (!stockDoc) {
         setReport(null);
         setSkus([]);
         return;
       }
-      const d = snap.docs[0];
-      const meta = { id: d.id, ...d.data() } as ReportMeta;
-      setReport(meta);
-      const url = await getDownloadURL(storageRef(storage, meta.storagePath));
-      const res = await fetch(`/api/storage-proxy?url=${encodeURIComponent(url)}`);
-      if (!res.ok) throw new Error(`Download failed (HTTP ${res.status})`);
-      setSkus((await res.json()) as PlannerSku[]);
+      setReport({ id: stockDoc.id, ...stockDoc.data } as ReportMeta);
+      const stockUrl = await getDownloadURL(
+        storageRef(storage, stockDoc.data.storagePath)
+      );
+      const stockRes = await fetch(
+        `/api/storage-proxy?url=${encodeURIComponent(stockUrl)}`
+      );
+      if (!stockRes.ok)
+        throw new Error(`Download failed (HTTP ${stockRes.status})`);
+      let merged = (await stockRes.json()) as PlannerSku[];
+      if (ooDoc) {
+        try {
+          const ooUrl = await getDownloadURL(
+            storageRef(storage, ooDoc.data.storagePath)
+          );
+          const ooRes = await fetch(
+            `/api/storage-proxy?url=${encodeURIComponent(ooUrl)}`
+          );
+          if (ooRes.ok) {
+            const onOrder = (await ooRes.json()) as OnOrderSku[];
+            merged = mergeOnOrder(merged, onOrder, profile);
+          }
+        } catch (e) {
+          console.error("on-order load error:", e);
+        }
+      }
+      setSkus(merged);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load report.");
     } finally {
       setLoading(false);
     }
-  }, [MODULE]);
+  }, [MODULE, profile]);
 
   useEffect(() => {
     load();
@@ -556,6 +587,7 @@ function FamilyBox({
       {open && (
         <div className="border-t border-brand-cream-dark">
           <SizeSummary skus={fg.skus} />
+          <IncomingSummary skus={fg.skus} />
           {fg.colorGroups.map((cg) => (
             <ColorGroupRow
               key={cg.key}
@@ -852,6 +884,130 @@ function SizeSummary({ skus }: { skus: PlannerSku[] }) {
   );
 }
 
+// ─── Incoming purchase orders (what's coming and when) ───────────────────────
+
+interface PoAgg {
+  poNumber: string;
+  shipDate: string;
+  shipSort: string;
+  bySize: Map<number, number>;
+  total: number;
+}
+
+function IncomingSummary({ skus }: { skus: PlannerSku[] }) {
+  const poMap = new Map<string, PoAgg>();
+  const codes = new Set<number>();
+  for (const k of skus) {
+    for (const po of k.pos ?? []) {
+      let r = poMap.get(po.poNumber);
+      if (!r) {
+        r = {
+          poNumber: po.poNumber,
+          shipDate: po.shipDate,
+          shipSort: po.shipSort,
+          bySize: new Map(),
+          total: 0,
+        };
+        poMap.set(po.poNumber, r);
+      }
+      for (const z of po.sizes) {
+        if (z.open <= 0) continue;
+        r.bySize.set(z.code, (r.bySize.get(z.code) ?? 0) + z.open);
+        r.total += z.open;
+        codes.add(z.code);
+      }
+    }
+  }
+  if (poMap.size === 0) return null;
+  const cols = [...codes].sort((a, b) => a - b);
+  const rows = [...poMap.values()].sort(
+    (a, b) =>
+      a.shipSort.localeCompare(b.shipSort) ||
+      a.poNumber.localeCompare(b.poNumber)
+  );
+  const totalBySize = new Map<number, number>();
+  let grand = 0;
+  for (const r of rows)
+    for (const [c, q] of r.bySize) {
+      totalBySize.set(c, (totalBySize.get(c) ?? 0) + q);
+      grand += q;
+    }
+  return (
+    <div className="bg-indigo-50/60 px-4 py-3 border-t-2 border-indigo-200">
+      <p className="font-body text-[11px] uppercase tracking-wider text-indigo-500 mb-2 flex items-center gap-2">
+        <span className="inline-block w-2 h-2 rounded-full bg-indigo-500" />
+        Incoming · {rows.length} purchase order{rows.length === 1 ? "" : "s"} ·{" "}
+        {grand} pairs
+      </p>
+      <div className="overflow-x-auto">
+        <table className="text-xs font-body">
+          <thead>
+            <tr className="text-indigo-400">
+              <th className="pr-3 py-1 text-left font-normal">PO · ship date</th>
+              {cols.map((c) => (
+                <th
+                  key={c}
+                  className="px-1.5 py-1 text-center font-semibold text-indigo-600 min-w-[32px]"
+                >
+                  {szLabel(c)}
+                </th>
+              ))}
+              <th className="pl-3 py-1 text-center font-semibold text-indigo-500">
+                Tot
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.poNumber} className="border-t border-indigo-100">
+                <td className="pr-3 py-0.5 text-left whitespace-nowrap text-indigo-700">
+                  <span className="font-semibold">{r.poNumber}</span>
+                  {r.shipDate && (
+                    <span className="text-indigo-400"> · {r.shipDate}</span>
+                  )}
+                </td>
+                {cols.map((c) => {
+                  const q = r.bySize.get(c) || 0;
+                  return (
+                    <td
+                      key={c}
+                      className={`px-1.5 py-1 text-center tabular-nums ${
+                        q > 0
+                          ? "bg-indigo-100 text-indigo-800 font-medium"
+                          : "text-indigo-200"
+                      }`}
+                    >
+                      {q || ""}
+                    </td>
+                  );
+                })}
+                <td className="pl-3 py-1 text-center tabular-nums font-semibold text-indigo-800 border-l border-indigo-200">
+                  {r.total}
+                </td>
+              </tr>
+            ))}
+            <tr className="border-t-2 border-indigo-200 font-semibold text-indigo-800">
+              <td className="pr-3 py-1 text-left">All POs</td>
+              {cols.map((c) => (
+                <td key={c} className="px-1.5 py-1 text-center tabular-nums">
+                  {totalBySize.get(c) || ""}
+                </td>
+              ))}
+              <td className="pl-3 py-1 text-center tabular-nums border-l border-indigo-200">
+                {grand}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p className="text-[11px] text-indigo-400 mt-2">
+        Each row is one open purchase order — pairs coming in by size, with its
+        ship date.
+      </p>
+    </div>
+  );
+}
+
 // ─── Per-colorway size grid ──────────────────────────────────────────────────
 
 function SizeGrid({ sku, width }: { sku: PlannerSku; width?: string }) {
@@ -861,6 +1017,7 @@ function SizeGrid({ sku, width }: { sku: PlannerSku; width?: string }) {
   const ohTot = sku.sizes.reduce((a, s) => a + s.onHand, 0);
   const soldTot = sku.sizes.reduce((a, s) => a + s.sold, 0);
   const ooTot = sku.sizes.reduce((a, s) => a + s.onOrder, 0);
+  const pos: PurchaseOrder[] = sku.pos ?? [];
   return (
     <div className="bg-brand-cream/30 px-4 py-3 border-t border-brand-cream first:border-t-0">
       <div className="flex flex-wrap gap-4 text-xs font-body text-brand-text/50 mb-2">
@@ -944,22 +1101,67 @@ function SizeGrid({ sku, width }: { sku: PlannerSku; width?: string }) {
                 {soldTot}
               </td>
             </tr>
-            <tr>
-              <td className="pr-2 py-0.5 text-brand-text/40 text-right">On order</td>
-              {cols.map((s, i) => (
-                <td
-                  key={s.code}
-                  className={`px-2 py-0.5 text-center tabular-nums text-brand-text/50 ${
-                    !s.inRun && i === inRun.length ? "border-l-2 border-brand-cream-dark" : ""
-                  }`}
-                >
-                  {s.onOrder || ""}
+            {pos.length > 0 ? (
+              pos.map((po, pi) => {
+                const open = new Map(
+                  po.sizes.map((z) => [z.code, z.open] as [number, number])
+                );
+                return (
+                  <tr
+                    key={`${po.poNumber}-${pi}`}
+                    className="bg-indigo-50/70 border-t border-indigo-100"
+                  >
+                    <td className="pr-2 py-0.5 text-right text-indigo-700 whitespace-nowrap">
+                      <span className="font-semibold">{po.poNumber}</span>
+                      {po.shipDate && (
+                        <span className="text-indigo-400"> · {po.shipDate}</span>
+                      )}
+                    </td>
+                    {cols.map((s, i) => {
+                      const q = open.get(s.code) || 0;
+                      return (
+                        <td
+                          key={s.code}
+                          className={`px-2 py-0.5 text-center tabular-nums ${
+                            q > 0
+                              ? "bg-indigo-100 text-indigo-800 font-medium rounded"
+                              : "text-indigo-300"
+                          } ${
+                            !s.inRun && i === inRun.length
+                              ? "border-l-2 border-brand-cream-dark"
+                              : ""
+                          }`}
+                        >
+                          {q || ""}
+                        </td>
+                      );
+                    })}
+                    <td className="pl-3 py-0.5 text-center tabular-nums font-semibold text-indigo-800 border-l border-indigo-200">
+                      {po.total}
+                    </td>
+                  </tr>
+                );
+              })
+            ) : (
+              <tr>
+                <td className="pr-2 py-0.5 text-brand-text/40 text-right">
+                  On order
                 </td>
-              ))}
-              <td className="pl-3 py-0.5 text-center tabular-nums font-semibold text-brand-text/60 border-l border-brand-cream-dark">
-                {ooTot || ""}
-              </td>
-            </tr>
+                {cols.map((s, i) => (
+                  <td
+                    key={s.code}
+                    className={`px-2 py-0.5 text-center tabular-nums text-brand-text/50 ${
+                      !s.inRun && i === inRun.length ? "border-l-2 border-brand-cream-dark" : ""
+                    }`}
+                  >
+                    {s.onOrder || ""}
+                  </td>
+                ))}
+                <td className="pl-3 py-0.5 text-center tabular-nums font-semibold text-brand-text/60 border-l border-brand-cream-dark">
+                  {ooTot || ""}
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>

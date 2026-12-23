@@ -19,6 +19,33 @@ export interface SizeCell {
   sold: number;
 }
 
+// ── On-order (purchase orders) ───────────────────────────────────────────────
+
+export interface PoSize {
+  code: number;
+  label: string;
+  open: number; // still-to-receive units
+}
+
+export interface PurchaseOrder {
+  poNumber: string;
+  shipDate: string; // display, e.g. "Mar 1, 2027" ("" if none)
+  shipSort: string; // sortable key
+  sizes: PoSize[]; // open qty by size
+  total: number;
+}
+
+export interface OnOrderSku {
+  sku: string;
+  description: string;
+  color: string;
+  className: string;
+  retailPrice: number;
+  cost: number;
+  pos: PurchaseOrder[];
+  onOrder: number; // total open across all POs
+}
+
 export interface PlannerSku {
   sku: string; // style-color number
   supplierSku: string;
@@ -42,6 +69,7 @@ export interface PlannerSku {
   coverage: number; // (onHand + onOrder) / sold ; see computeSignal
   sellThrough: number; // sold / (sold + onHand)
   signal: Signal;
+  pos?: PurchaseOrder[]; // open purchase orders, merged in by SKU
 }
 
 export interface PlannerProfile {

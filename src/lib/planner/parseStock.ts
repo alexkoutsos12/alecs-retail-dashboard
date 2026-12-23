@@ -72,12 +72,16 @@ interface RawAccum {
   >;
 }
 
-function coverageOf(onHand: number, onOrder: number, sold: number): number {
+export function coverageOf(
+  onHand: number,
+  onOrder: number,
+  sold: number
+): number {
   if (sold > 0) return (onHand + onOrder) / sold;
   return onHand + onOrder > 0 ? Infinity : 0;
 }
 
-function computeSignal(
+export function computeSignal(
   profile: PlannerProfile,
   sold: number,
   coverage: number,
