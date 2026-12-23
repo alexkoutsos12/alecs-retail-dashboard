@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, Fragment } from "react";
 import Link from "next/link";
 import { ChevronRight, Search } from "lucide-react";
 import { db, storage } from "@/lib/firebase";
@@ -122,10 +122,10 @@ function widthLabel(sku: PlannerSku): string {
   if (/X[- ]?WIDE|\bXW\b/.test(d)) return "X-Wide";
   if (/\bWIDE\b|\bWID\b|\bWI\b|\b[2-6]E\b|\bE{2,4}\b/.test(d)) return "Wide";
   if (/\bNARROW\b/.test(d)) return "Narrow";
-  return "Regular";
+  return "Medium";
 }
 const WIDTH_RANK: Record<string, number> = {
-  Regular: 0,
+  Medium: 0,
   Wide: 1,
   "X-Wide": 2,
   Narrow: 3,
@@ -682,19 +682,121 @@ function heat(n: number, scale: "stock" | "sold"): string {
   return arr[idx];
 }
 
+interface WCell {
+  oh: number;
+  oo: number;
+  sold: number;
+}
+
+// The three curve rows (On hand / Sold / On order) for one width's cells,
+// aligned to the shared size columns.
+function SizeRows({
+  cols,
+  inRunLen,
+  cells,
+}: {
+  cols: CurveCell[];
+  inRunLen: number;
+  cells: Map<number, WCell>;
+}) {
+  const g = (code: number): WCell => cells.get(code) ?? { oh: 0, oo: 0, sold: 0 };
+  const div = (i: number, inRun: boolean) =>
+    !inRun && i === inRunLen ? "border-l-2 border-brand-cream-dark" : "";
+  const totOh = cols.reduce((a, c) => a + g(c.code).oh, 0);
+  const totSo = cols.reduce((a, c) => a + g(c.code).sold, 0);
+  const totOo = cols.reduce((a, c) => a + g(c.code).oo, 0);
+  return (
+    <>
+      <tr>
+        <td className="pr-3 py-0.5 text-right text-brand-text/50">On hand</td>
+        {cols.map((c, i) => {
+          const v = g(c.code);
+          const gap = v.oh + v.oo === 0 && v.sold > 0;
+          return (
+            <td
+              key={c.code}
+              className={`px-1.5 py-1 text-center tabular-nums ${
+                gap ? "bg-red-100 text-red-700 font-semibold" : heat(v.oh, "stock")
+              } ${div(i, c.inRun)}`}
+            >
+              {gap ? "0" : v.oh || ""}
+            </td>
+          );
+        })}
+        <td className="pl-3 py-1 text-center tabular-nums font-semibold border-l border-brand-cream-dark">
+          {totOh}
+        </td>
+      </tr>
+      <tr>
+        <td className="pr-3 py-0.5 text-right text-brand-text/50">Sold</td>
+        {cols.map((c, i) => (
+          <td
+            key={c.code}
+            className={`px-1.5 py-1 text-center tabular-nums ${heat(
+              g(c.code).sold,
+              "sold"
+            )} ${div(i, c.inRun)}`}
+          >
+            {g(c.code).sold || ""}
+          </td>
+        ))}
+        <td className="pl-3 py-1 text-center tabular-nums font-semibold border-l border-brand-cream-dark">
+          {totSo}
+        </td>
+      </tr>
+      <tr className="text-brand-text/50">
+        <td className="pr-3 py-0.5 text-right">On order</td>
+        {cols.map((c, i) => (
+          <td
+            key={c.code}
+            className={`px-1.5 py-1 text-center tabular-nums ${div(i, c.inRun)}`}
+          >
+            {g(c.code).oo || ""}
+          </td>
+        ))}
+        <td className="pl-3 py-1 text-center tabular-nums border-l border-brand-cream-dark">
+          {totOo}
+        </td>
+      </tr>
+    </>
+  );
+}
+
 function SizeSummary({ skus }: { skus: PlannerSku[] }) {
   const curve = buildCurve(skus);
   if (curve.length === 0) return null;
   const inRun = curve.filter((c) => c.inRun);
   const other = curve.filter((c) => !c.inRun);
-  const totOh = curve.reduce((s, c) => s + c.onHand, 0);
-  const totOo = curve.reduce((s, c) => s + c.onOrder, 0);
-  const totSo = curve.reduce((s, c) => s + c.sold, 0);
   const cols = [...inRun, ...other];
+
+  // Per-width size cells (Medium / Wide / X-Wide sell as separate SKUs but a
+  // buyer orders each width's curve on its own).
+  const widthMap = new Map<string, Map<number, WCell>>();
+  for (const k of skus) {
+    const w = widthLabel(k);
+    let wm = widthMap.get(w);
+    if (!wm) {
+      wm = new Map();
+      widthMap.set(w, wm);
+    }
+    for (const s of k.sizes) {
+      const e = wm.get(s.code) ?? { oh: 0, oo: 0, sold: 0 };
+      e.oh += s.onHand;
+      e.oo += s.onOrder;
+      e.sold += s.sold;
+      wm.set(s.code, e);
+    }
+  }
+  const widths = [...widthMap.keys()].sort(
+    (a, b) => (WIDTH_RANK[a] ?? 9) - (WIDTH_RANK[b] ?? 9)
+  );
+  const multi = widths.length > 1;
+
   return (
     <div className="bg-white px-4 py-3">
       <p className="font-body text-[11px] uppercase tracking-wider text-brand-text/40 mb-2">
         Size curve · {skus.length} colorway{skus.length === 1 ? "" : "s"}
+        {multi ? " · split by width" : ""}
         {other.length > 0 ? " · right of divider = out-of-run sizes" : ""}
       </p>
       <div className="overflow-x-auto">
@@ -718,57 +820,27 @@ function SizeSummary({ skus }: { skus: PlannerSku[] }) {
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td className="pr-3 py-0.5 text-right text-brand-text/50">On hand</td>
-              {cols.map((c, i) => {
-                const gap = c.onHand + c.onOrder === 0 && c.sold > 0;
-                return (
-                  <td
-                    key={c.code}
-                    className={`px-1.5 py-1 text-center tabular-nums ${
-                      gap ? "bg-red-100 text-red-700 font-semibold" : heat(c.onHand, "stock")
-                    } ${!c.inRun && i === inRun.length ? "border-l-2 border-brand-cream-dark" : ""}`}
-                  >
-                    {gap ? "0" : c.onHand || ""}
-                  </td>
-                );
-              })}
-              <td className="pl-3 py-1 text-center tabular-nums font-semibold border-l border-brand-cream-dark">
-                {totOh}
-              </td>
-            </tr>
-            <tr>
-              <td className="pr-3 py-0.5 text-right text-brand-text/50">Sold</td>
-              {cols.map((c, i) => (
-                <td
-                  key={c.code}
-                  className={`px-1.5 py-1 text-center tabular-nums ${heat(c.sold, "sold")} ${
-                    !c.inRun && i === inRun.length ? "border-l-2 border-brand-cream-dark" : ""
-                  }`}
-                >
-                  {c.sold || ""}
-                </td>
-              ))}
-              <td className="pl-3 py-1 text-center tabular-nums font-semibold border-l border-brand-cream-dark">
-                {totSo}
-              </td>
-            </tr>
-            <tr className="text-brand-text/50">
-              <td className="pr-3 py-0.5 text-right">On order</td>
-              {cols.map((c, i) => (
-                <td
-                  key={c.code}
-                  className={`px-1.5 py-1 text-center tabular-nums ${
-                    !c.inRun && i === inRun.length ? "border-l-2 border-brand-cream-dark" : ""
-                  }`}
-                >
-                  {c.onOrder || ""}
-                </td>
-              ))}
-              <td className="pl-3 py-1 text-center tabular-nums border-l border-brand-cream-dark">
-                {totOo}
-              </td>
-            </tr>
+            {widths.map((w, wi) => (
+              <Fragment key={w}>
+                {multi && (
+                  <tr>
+                    <td
+                      colSpan={cols.length + 2}
+                      className={`pb-0.5 text-brand-green font-semibold text-[11px] ${
+                        wi > 0 ? "pt-3" : ""
+                      }`}
+                    >
+                      {w}
+                    </td>
+                  </tr>
+                )}
+                <SizeRows
+                  cols={cols}
+                  inRunLen={inRun.length}
+                  cells={widthMap.get(w)!}
+                />
+              </Fragment>
+            ))}
           </tbody>
         </table>
       </div>
