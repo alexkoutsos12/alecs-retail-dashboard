@@ -102,7 +102,14 @@ function longDate(d?: string) {
   return y && m && day ? `${MONTHS[m - 1].slice(0, 3)} ${day}, ${y}` : "";
 }
 
-export function suggestedHighlights(selling?: HrSellingStat): HrHighlight[] {
+const STANDOUT_MONTH = "Standout month";
+
+/** What the editor offers. Not the month: it is August for nearly everyone. */
+export const suggestedHighlights = (selling?: HrSellingStat) =>
+  importedHighlights(selling).filter((h) => h.cap !== STANDOUT_MONTH);
+
+/** Every highlight made from sales, so an import can refresh ones added earlier. */
+export function importedHighlights(selling?: HrSellingStat): HrHighlight[] {
   const out: HrHighlight[] = [];
   if (selling?.biggestSale) {
     out.push({
@@ -116,7 +123,7 @@ export function suggestedHighlights(selling?: HrSellingStat): HrHighlight[] {
   }
   if (selling?.standoutMonth) {
     out.push({
-      cap: "Standout month",
+      cap: STANDOUT_MONTH,
       value: selling.standoutMonth,
       detail: selling.standoutMonthUnits
         ? `${selling.standoutMonthUnits.toLocaleString("en-US")} pairs — your strongest month`

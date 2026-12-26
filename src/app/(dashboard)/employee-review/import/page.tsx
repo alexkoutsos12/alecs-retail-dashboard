@@ -19,7 +19,7 @@ import { isHrOwner } from "@/lib/hr/access";
 import { readJournal } from "@/lib/parsers/salesJournal";
 import {
   sellingStat,
-  suggestedHighlights,
+  importedHighlights,
   totalsByName,
   type PersonTotals,
 } from "@/lib/hr/journal";
@@ -185,8 +185,8 @@ export default function ImportSalesPage() {
           locked.push(emp.name);
           continue;
         }
-        const before = suggestedHighlights(existing?.selling);
-        const after = suggestedHighlights(selling);
+        const before = importedHighlights(existing?.selling);
+        const after = importedHighlights(selling);
         const highlights = existing?.highlights?.map((h) => {
           const untouched = before.some(
             (b) =>
