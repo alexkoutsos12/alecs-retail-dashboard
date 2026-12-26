@@ -25,8 +25,8 @@ export interface Rating {
 
 /** What each part counts toward the overall rating (approved by Alex). */
 export const OVERALL_WEIGHTS: Record<TrendKey, number> = {
-  unitsSold: 0.5,
-  outletItems: 0.25,
+  unitsSold: 0.6,
+  outletItems: 0.15,
   cashieringTickets: 0.25,
 };
 
