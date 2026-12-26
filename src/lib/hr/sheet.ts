@@ -13,14 +13,15 @@ import { readGoals, type HrEmployee, type HrYearEnd } from "./types";
  * alter what the person was given.
  */
 
-export const RUNGS = ["Developing", "Solid", "Strong", "Top"] as const;
-export type Rung = (typeof RUNGS)[number];
+export const RUNGS = ["Contributing", "Solid", "Strong", "Top"];
+/** Labels on sheets finalized before they were stored with the sheet. */
+export const FIRST_RUNGS = ["Developing", "Solid", "Strong", "Top"];
 
 export interface MetricView {
   value: number | null;
   firstYear: boolean; // partial first year → no tier
-  tier: Rung | null;
-  dotPct: number | null;
+  tier: string | null; // one of the sheet's rungs
+  dotPct: number | null; // always within the quarter of the bar for `tier`
   delta: { pct: number; prevYear: number } | null;
   isBest: boolean;
   years: YearValue[]; // full years, oldest first
@@ -47,6 +48,7 @@ export interface SheetData {
   cashiering: MetricView;
   storeAvgReturns: number | null;
   signedBy: string;
+  rungs?: string[];
 }
 
 export function buildSheet(
@@ -72,15 +74,17 @@ export function buildSheet(
     const last = years.filter((x) => x.year < year).at(-1);
     const compare = full && value !== null && last !== undefined;
 
-    let tier: Rung | null = null;
+    let tier: string | null = null;
     let dotPct: number | null = null;
     const team = values(key);
     if (inCohort(emp) && value !== null && team.length >= 2) {
-      const share = team.filter((v) => v < value).length / (team.length - 1);
-      tier = RUNGS[Math.min(3, Math.floor(share * 4))];
-      const min = Math.min(...team);
-      const max = Math.max(...team);
-      dotPct = max > min ? ((value - min) / (max - min)) * 100 : 50;
+      // Standing on the team from 0 to 1; people who tie share a spot. The
+      // dot and the label both come from it, so they always agree.
+      const below = team.filter((v) => v < value).length;
+      const same = team.filter((v) => v === value).length;
+      const standing = (below + same / 2) / team.length;
+      tier = RUNGS[Math.min(3, Math.floor(standing * 4))];
+      dotPct = standing * 100;
     }
 
     return {
@@ -128,6 +132,7 @@ export function buildSheet(
       ? returns.reduce((a, b) => a + b, 0) / returns.length
       : null,
     signedBy: "John and Alex",
+    rungs: RUNGS,
   };
 }
 

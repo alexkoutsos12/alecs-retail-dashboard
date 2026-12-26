@@ -27,7 +27,7 @@ import {
 import {
   buildSheet,
   forStorage,
-  RUNGS,
+  FIRST_RUNGS,
   type MetricView,
   type SheetData,
 } from "@/lib/hr/sheet";
@@ -371,11 +371,13 @@ export default function SheetPage() {
                   title="Pairs sold"
                   unit={`pairs sold in ${year}`}
                   m={units}
+                  rungs={sheet.rungs ?? FIRST_RUNGS}
                 />
                 <MetricBlock
                   title="Cashiering tickets"
                   unit={`tickets rung in ${year}`}
                   m={cashiering}
+                  rungs={sheet.rungs ?? FIRST_RUNGS}
                 />
               </div>
               {(sell.outletItems ?? 0) > 0 || sell.returnsPct != null ? (
@@ -491,10 +493,12 @@ function MetricBlock({
   title,
   unit,
   m,
+  rungs,
 }: {
   title: string;
   unit: string;
   m: MetricView;
+  rungs: string[];
 }) {
   // The year row already shows the change, unless last year is missing.
   const delta = m.years.at(-1)?.pct === undefined ? m.delta : null;
@@ -556,7 +560,7 @@ function MetricBlock({
             />
           </div>
           <div className="rungs">
-            {RUNGS.map((r) => (
+            {rungs.map((r) => (
               <span key={r} className={r === m.tier ? "on" : ""}>
                 {r}
               </span>
