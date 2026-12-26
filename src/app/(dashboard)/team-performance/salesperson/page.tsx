@@ -25,10 +25,19 @@ import {
   getDocs,
 } from "firebase/firestore";
 import { ref as storageRef, getDownloadURL } from "firebase/storage";
-import { PerformanceTransaction } from "@/lib/parsers/parseSalesJournalPerformance";
+import {
+  upgradeStored,
+  type PerformanceTransaction,
+} from "@/lib/parsers/parseSalesJournalPerformance";
+import {
+  pairsBy,
+  salespersonRows,
+  type LeaderboardRow,
+} from "@/lib/teamPerformance";
 import ImportSelector, {
   ReportMeta,
 } from "@/components/report/ImportSelector";
+import OutdatedImports from "@/components/report/OutdatedImports";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -52,16 +61,6 @@ interface SavedState {
   dateStart: string;
   dateEnd: string;
   daysOfWeek: string[];
-}
-
-interface LeaderboardRow {
-  name: string;
-  unitsSold: number;
-  transactions: number;
-  netSales: number;
-  avgTicket: number;
-  returnRate: number;
-  txns: PerformanceTransaction[];
 }
 
 // ─── LocalStorage ────────────────────────────────────────────────────────────
@@ -226,55 +225,29 @@ function ExpandedRow({
   const [chartMode, setChartMode] = useState<ChartMode>("month");
 
   const chartData = useMemo(() => {
-    const sales = row.txns.filter((t) => !t.isReturn);
-
     if (chartMode === "dow") {
-      const counts: Record<string, number[]> = {};
-      const dateSet = new Set<string>();
-      for (const t of sales) {
-        if (!counts[t.dayOfWeek]) counts[t.dayOfWeek] = [];
-        counts[t.dayOfWeek].push(1);
-        dateSet.add(t.date + t.dayOfWeek);
+      const totals = pairsBy(row.txns, (t) => t.dayOfWeek);
+      // Average over the days this person actually had sales.
+      const dates: Record<string, Set<string>> = {};
+      for (const t of row.txns) {
+        (dates[t.dayOfWeek] ??= new Set()).add(t.date);
       }
-      // Count unique dates per DOW for averaging
-      const dateCounts: Record<string, Set<string>> = {};
-      for (const t of sales) {
-        if (!dateCounts[t.dayOfWeek]) dateCounts[t.dayOfWeek] = new Set();
-        dateCounts[t.dayOfWeek].add(t.date);
-      }
-      return ALL_DAYS
-        .filter((d) => filterDays.includes(d))
-        .map((d) => {
-          const total = counts[d]?.length ?? 0;
-          const days = dateCounts[d]?.size ?? 1;
-          return { label: DAY_SHORT[d], value: Math.round(total / days) };
-        });
-    }
-
-    if (chartMode === "week") {
-      const weekMap = new Map<string, number>();
-      for (const t of sales) {
-        const sun = getWeekSunday(t.date);
-        weekMap.set(sun, (weekMap.get(sun) ?? 0) + 1);
-      }
-      const sorted = [...weekMap.entries()].sort((a, b) => a[0].localeCompare(b[0]));
-      return sorted.map(([sun, count]) => ({
-        label: formatWeekLabel(sun),
-        value: count,
+      return ALL_DAYS.filter((d) => filterDays.includes(d)).map((d) => ({
+        label: DAY_SHORT[d],
+        value: Math.round((totals.get(d) ?? 0) / (dates[d]?.size ?? 1)),
       }));
     }
 
-    // month
-    const monthMap = new Map<string, number>();
-    for (const t of sales) {
-      const key = getMonthKey(t.date);
-      monthMap.set(key, (monthMap.get(key) ?? 0) + 1);
+    if (chartMode === "week") {
+      return [...pairsBy(row.txns, (t) => getWeekSunday(t.date))]
+        .sort((a, b) => a[0].localeCompare(b[0]))
+        .map(([sun, value]) => ({ label: formatWeekLabel(sun), value }));
     }
-    const sorted = [...monthMap.entries()].sort((a, b) => a[0].localeCompare(b[0]));
-    return sorted.map(([key, count]) => ({
-      label: getMonthLabel(key + "-01"),
-      value: count,
-    }));
+
+    // month
+    return [...pairsBy(row.txns, (t) => getMonthKey(t.date))]
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([key, value]) => ({ label: getMonthLabel(key + "-01"), value }));
   }, [row.txns, chartMode, filterDays]);
 
   const sortedTxns = useMemo(
@@ -294,9 +267,9 @@ function ExpandedRow({
         <div className="mb-4">
           <div className="flex items-center gap-2 mb-3">
             <span className="font-body text-xs text-brand-text/50 flex items-center">
-              Units Sold
+              Pairs Sold
               {chartMode === "dow" && (
-                <InfoBubble text="Average units sold per day. Total units on each day of the week divided by the number of times that day appears in the filtered date range." />
+                <InfoBubble text="Average pairs sold per day, after returns. Total pairs on each day of the week divided by the number of times that day appears in the filtered date range." />
               )}
             </span>
             <div className="flex border border-brand-cream-dark rounded overflow-hidden font-body text-xs ml-auto">
@@ -339,7 +312,8 @@ function ExpandedRow({
                 <th className="px-3 py-2 font-normal text-left">SKU</th>
                 <th className="px-3 py-2 font-normal text-left">Product Name</th>
                 <th className="px-3 py-2 font-normal text-left">Size</th>
-                <th className="px-3 py-2 font-normal text-left">Sale Price</th>
+                <th className="px-3 py-2 font-normal text-left">Pairs</th>
+                <th className="px-3 py-2 font-normal text-left">Amount</th>
                 <th className="px-3 py-2 font-normal text-left">Type</th>
                 <th className="px-3 py-2 font-normal text-left">Cashier</th>
               </tr>
@@ -356,7 +330,8 @@ function ExpandedRow({
                   <td className="px-3 py-1.5">{t.sku}</td>
                   <td className="px-3 py-1.5">{t.productName}</td>
                   <td className="px-3 py-1.5">{t.size}</td>
-                  <td className="px-3 py-1.5">{fmtMoney(t.salePrice)}</td>
+                  <td className="px-3 py-1.5">{t.sold - t.returned}</td>
+                  <td className="px-3 py-1.5">{fmtMoney(t.net)}</td>
                   <td className="px-3 py-1.5">
                     {t.isReturn ? (
                       <span className="text-red-600">Return</span>
@@ -394,6 +369,7 @@ export default function SalespersonPage() {
   const [dataError, setDataError] = useState<string | null>(null);
   const [transactions, setTransactions] = useState<PerformanceTransaction[]>([]);
   const cacheRef = useRef<Map<string, PerformanceTransaction[]>>(new Map());
+  const [loadedReports, setLoadedReports] = useState<ReportMeta[]>([]);
   const autoLoadedRef = useRef(false);
 
   useEffect(() => {
@@ -425,36 +401,7 @@ export default function SalespersonPage() {
   }, [transactions, filterStart, filterEnd, filterDays]);
 
   const leaderboard = useMemo(() => {
-    const map = new Map<string, PerformanceTransaction[]>();
-    for (const t of filteredTransactions) {
-      if (!t.salesperson) continue;
-      if (!map.has(t.salesperson)) map.set(t.salesperson, []);
-      map.get(t.salesperson)!.push(t);
-    }
-
-    const rows: LeaderboardRow[] = [];
-    for (const [name, txns] of map) {
-      const sales = txns.filter((t) => !t.isReturn);
-      const returns = txns.filter((t) => t.isReturn);
-      const unitsSold = sales.length - returns.length;
-      const tickets = new Set(txns.map((t) => t.ticketNumber));
-      const netSales =
-        sales.reduce((s, t) => s + t.salePrice, 0) -
-        returns.reduce((s, t) => s + t.salePrice, 0);
-      const avgTicket = tickets.size > 0 ? netSales / tickets.size : 0;
-      const returnRate = sales.length > 0 ? (returns.length / sales.length) * 100 : 0;
-
-      rows.push({
-        name,
-        unitsSold,
-        transactions: tickets.size,
-        netSales,
-        avgTicket,
-        returnRate,
-        txns,
-      });
-    }
-
+    const rows = salespersonRows(filteredTransactions);
     rows.sort((a, b) => {
       const aVal = a[sortCol];
       const bVal = b[sortCol];
@@ -500,12 +447,13 @@ export default function SalespersonPage() {
             `/api/storage-proxy?url=${encodeURIComponent(downloadUrl)}`
           );
           if (!res.ok) throw new Error(`Download failed (HTTP ${res.status})`);
-          const txns: PerformanceTransaction[] = await res.json();
+          const txns = upgradeStored(await res.json());
           cacheRef.current.set(id, txns);
           for (const t of txns) merged.push(t);
         }
 
         setTransactions(merged);
+        setLoadedReports(reports.filter((r) => ids.includes(r.id)));
 
         const dates = merged.map((t) => t.date).filter(Boolean).sort();
         const defaultStart = dates[0] ?? "";
@@ -642,11 +590,11 @@ export default function SalespersonPage() {
   const exportCSV = () => {
     const header = [
       "Date", "Time", "DayOfWeek", "Ticket#", "Salesperson", "SKU",
-      "ProductName", "Size", "SalePrice", "Type", "Cashier",
+      "ProductName", "Size", "PricePerPair", "Pairs", "Amount", "Type", "Cashier",
     ];
-    const rows = filteredTransactions.map((t) => [
+    const rows = filteredTransactions.filter((t) => t.pair).map((t) => [
       t.date, t.time, t.dayOfWeek, t.ticketNumber, t.salesperson, t.sku,
-      t.productName, t.size, t.salePrice,
+      t.productName, t.size, t.salePrice, t.sold - t.returned, t.net,
       t.isReturn ? "Return" : "Sale", t.cashier,
     ]);
     const csv = [header, ...rows]
@@ -695,7 +643,7 @@ export default function SalespersonPage() {
           Salesperson Report
         </h1>
         <p className="text-brand-text/50 font-body text-sm mb-5">
-          Individual salesperson performance metrics
+          Individual salesperson performance, pairs of shoes only
         </p>
       </div>
 
@@ -748,6 +696,8 @@ export default function SalespersonPage() {
       {/* Main report */}
       {dataLoaded && !loadingData && !dataError && (
         <>
+          <OutdatedImports reports={loadedReports} />
+
           {/* Filters bar */}
           <div className="sticky top-0 z-20 bg-brand-cream pb-3 pt-1 print:hidden">
             <div className="bg-white border border-brand-cream-dark rounded px-4 py-3 flex flex-wrap gap-3 items-center">
@@ -838,7 +788,7 @@ export default function SalespersonPage() {
                         className={thClass}
                         onClick={() => handleSort("unitsSold")}
                       >
-                        Units Sold
+                        Pairs Sold
                         <SortIcon col="unitsSold" />
                       </th>
                       <th

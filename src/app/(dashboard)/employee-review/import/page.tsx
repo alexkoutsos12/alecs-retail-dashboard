@@ -16,8 +16,8 @@ import {
   serverTimestamp,
 } from "firebase/firestore";
 import { isHrOwner } from "@/lib/hr/access";
+import { readJournal } from "@/lib/parsers/salesJournal";
 import {
-  readJournal,
   sellingStat,
   suggestedHighlights,
   totalsByName,

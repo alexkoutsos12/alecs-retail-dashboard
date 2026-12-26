@@ -25,10 +25,19 @@ import {
   getDocs,
 } from "firebase/firestore";
 import { ref as storageRef, getDownloadURL } from "firebase/storage";
-import { PerformanceTransaction } from "@/lib/parsers/parseSalesJournalPerformance";
+import {
+  upgradeStored,
+  type PerformanceTransaction,
+} from "@/lib/parsers/parseSalesJournalPerformance";
+import {
+  cashierRows,
+  isSelfClosed,
+  type CashierRow,
+} from "@/lib/teamPerformance";
 import ImportSelector, {
   ReportMeta,
 } from "@/components/report/ImportSelector";
+import OutdatedImports from "@/components/report/OutdatedImports";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -59,25 +68,6 @@ interface SavedState {
   dateStart: string;
   dateEnd: string;
   daysOfWeek: string[];
-}
-
-interface CashierTicket {
-  ticketNumber: string;
-  date: string;
-  time: string;
-  dayOfWeek: string;
-  cashier: string;
-  salespeople: Set<string>;
-  netSale: number;
-  hasReturn: boolean;
-}
-
-interface CashierRow {
-  name: string;
-  transactions: number;
-  selfClosedRate: number;
-  tickets: CashierTicket[];
-  dowCounts: Record<string, number>;
 }
 
 // ─── LocalStorage ────────────────────────────────────────────────────────────
@@ -235,7 +225,7 @@ function ExpandedRow({ row }: { row: CashierRow }) {
             <tbody>
               {sortedTickets.map((t, idx) => (
                 <tr
-                  key={t.ticketNumber + t.date}
+                  key={t.id}
                   className={idx % 2 === 0 ? "bg-white" : "bg-brand-cream/30"}
                 >
                   <td className="px-3 py-1.5">{fmt(t.date)}</td>
@@ -283,6 +273,7 @@ export default function CashierPage() {
     []
   );
   const cacheRef = useRef<Map<string, PerformanceTransaction[]>>(new Map());
+  const [loadedReports, setLoadedReports] = useState<ReportMeta[]>([]);
   const autoLoadedRef = useRef(false);
 
   useEffect(() => {
@@ -314,69 +305,7 @@ export default function CashierPage() {
   }, [transactions, filterStart, filterEnd, filterDays]);
 
   const leaderboard = useMemo(() => {
-    // Group transactions by cashier → ticket
-    const cashierMap = new Map<string, Map<string, CashierTicket>>();
-
-    for (const t of filteredTransactions) {
-      if (!t.cashier) continue;
-
-      if (!cashierMap.has(t.cashier)) cashierMap.set(t.cashier, new Map());
-      const ticketMap = cashierMap.get(t.cashier)!;
-
-      if (!ticketMap.has(t.ticketNumber)) {
-        ticketMap.set(t.ticketNumber, {
-          ticketNumber: t.ticketNumber,
-          date: t.date,
-          time: t.time,
-          dayOfWeek: t.dayOfWeek,
-          cashier: t.cashier,
-          salespeople: new Set(),
-          netSale: 0,
-          hasReturn: false,
-        });
-      }
-
-      const ticket = ticketMap.get(t.ticketNumber)!;
-      if (t.salesperson) ticket.salespeople.add(t.salesperson);
-      if (t.isReturn) {
-        ticket.netSale -= t.salePrice;
-        ticket.hasReturn = true;
-      } else {
-        ticket.netSale += t.salePrice;
-      }
-    }
-
-    const rows: CashierRow[] = [];
-    for (const [name, ticketMap] of cashierMap) {
-      const tickets = [...ticketMap.values()];
-      const totalTickets = tickets.length;
-
-      // Self-closed: every salesperson on the ticket is this cashier
-      const selfClosed = tickets.filter((t) => {
-        if (t.salespeople.size === 0) return false;
-        return (
-          t.salespeople.size === 1 && t.salespeople.has(name)
-        );
-      }).length;
-
-      const selfClosedRate =
-        totalTickets > 0 ? (selfClosed / totalTickets) * 100 : 0;
-
-      // Day of week counts
-      const dowCounts: Record<string, number> = {};
-      for (const t of tickets) {
-        dowCounts[t.dayOfWeek] = (dowCounts[t.dayOfWeek] ?? 0) + 1;
-      }
-
-      rows.push({
-        name,
-        transactions: totalTickets,
-        selfClosedRate,
-        tickets,
-        dowCounts,
-      });
-    }
-
+    const rows = cashierRows(filteredTransactions);
     rows.sort((a, b) => {
       const aVal = a[sortCol] as number;
       const bVal = b[sortCol] as number;
@@ -420,12 +349,13 @@ export default function CashierPage() {
             `/api/storage-proxy?url=${encodeURIComponent(downloadUrl)}`
           );
           if (!res.ok) throw new Error(`Download failed (HTTP ${res.status})`);
-          const txns: PerformanceTransaction[] = await res.json();
+          const txns = upgradeStored(await res.json());
           cacheRef.current.set(id, txns);
           for (const t of txns) merged.push(t);
         }
 
         setTransactions(merged);
+        setLoadedReports(reports.filter((r) => ids.includes(r.id)));
 
         const dates = merged.map((t) => t.date).filter(Boolean).sort();
         const defaultStart = dates[0] ?? "";
@@ -570,8 +500,6 @@ export default function CashierPage() {
     const rows: unknown[][] = [];
     for (const cashier of leaderboard) {
       for (const t of cashier.tickets) {
-        const isSelfClosed =
-          t.salespeople.size === 1 && t.salespeople.has(cashier.name);
         rows.push([
           t.date,
           t.time,
@@ -581,7 +509,7 @@ export default function CashierPage() {
           [...t.salespeople].join("; "),
           t.netSale.toFixed(2),
           t.hasReturn ? "Return" : "Sale",
-          isSelfClosed ? "Yes" : "No",
+          isSelfClosed(t) ? "Yes" : "No",
         ]);
       }
     }
@@ -686,6 +614,8 @@ export default function CashierPage() {
       {/* Main report */}
       {dataLoaded && !loadingData && !dataError && (
         <>
+          <OutdatedImports reports={loadedReports} />
+
           {/* Filters bar */}
           <div className="sticky top-0 z-20 bg-brand-cream pb-3 pt-1 print:hidden">
             <div className="bg-white border border-brand-cream-dark rounded px-4 py-3 flex flex-wrap gap-3 items-center">

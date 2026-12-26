@@ -33,7 +33,9 @@ import {
 } from "firebase/storage";
 import {
   parseSalesJournalPerformance,
-  PerformanceTransaction,
+  PERFORMANCE_PARSER_VERSION,
+  ticketOf,
+  type PerformanceTransaction,
 } from "@/lib/parsers/parseSalesJournalPerformance";
 
 type ImportState = "idle" | "parsing" | "uploading" | "success" | "error";
@@ -57,11 +59,8 @@ interface SuccessData {
   totalTransactions: number;
   uniqueSalespeople: string[];
   uniqueCashiers: string[];
-  breakdown: {
-    regularSales: number;
-    returns: number;
-    specialOrders: number;
-  };
+  pairsSold: number;
+  pairsReturned: number;
 }
 
 function formatDate(dateStr: string): string {
@@ -249,35 +248,38 @@ export default function TeamPerformanceImportPage() {
             ...new Set(transactions.map((t) => t.cashier).filter(Boolean)),
           ].sort();
 
-          const regularSales = transactions.filter(
-            (t) => t.transactionType === "Regular Sale"
-          ).length;
-          const returns = transactions.filter((t) => t.isReturn).length;
-          const specialOrders = transactions.filter(
-            (t) => t.transactionType === "Special Order Pickup"
-          ).length;
+          const totalTransactions = new Set(transactions.map(ticketOf)).size;
+          let pairsSold = 0;
+          let pairsReturned = 0;
+          for (const t of transactions) {
+            if (!t.pair) continue;
+            pairsSold += t.sold;
+            pairsReturned += t.returned;
+          }
 
           // Write Firestore metadata
           await setDoc(docRef, {
             module: "team-performance",
             filename: selectedFile.name,
             dateRange,
-            totalTransactions: transactions.length,
+            totalTransactions,
             uniqueSalespeople,
             uniqueCashiers,
             uploadedBy: user.uid,
             uploadedByName: user.displayName || user.email || "Unknown",
             uploadedAt: serverTimestamp(),
             storagePath,
+            parserVersion: PERFORMANCE_PARSER_VERSION,
           });
 
           setSuccessData({
             filename: selectedFile.name,
             dateRange,
-            totalTransactions: transactions.length,
+            totalTransactions,
             uniqueSalespeople,
             uniqueCashiers,
-            breakdown: { regularSales, returns, specialOrders },
+            pairsSold,
+            pairsReturned,
           });
           setImportState("success");
           toast.success("Report imported successfully.");
@@ -476,7 +478,7 @@ export default function TeamPerformanceImportPage() {
       {importState === "parsing" && (
         <div className="bg-white border-l-[3px] border-brand-green rounded p-6 mb-6">
           <p className="font-body text-sm text-brand-text/70 mb-3">
-            Parsing... row {parseProgress.current} of {parseProgress.total}
+            Parsing... day {parseProgress.current} of {parseProgress.total}
           </p>
           <div className="w-full bg-brand-cream-dark rounded-full h-2">
             <div
@@ -547,8 +549,8 @@ export default function TeamPerformanceImportPage() {
               }
             />
             <SummaryRow
-              label="Breakdown"
-              value={`${successData.breakdown.regularSales} Regular Sales · ${successData.breakdown.returns} Returns · ${successData.breakdown.specialOrders} Special Orders`}
+              label="Pairs of Shoes"
+              value={`${successData.pairsSold.toLocaleString()} sold · ${successData.pairsReturned.toLocaleString()} returned`}
             />
           </div>
           <div className="flex flex-wrap gap-3 items-center">

@@ -6,6 +6,7 @@ export interface ReportMeta {
   dateRange: { start: string; end: string };
   totalTransactions: number;
   storagePath: string;
+  parserVersion?: number; // Team Performance only
 }
 
 interface Props {
