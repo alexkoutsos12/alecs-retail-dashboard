@@ -292,7 +292,7 @@ export default function Sheet({ sheet }: { sheet: SheetData }) {
         {goals.length > 0 && (
           <section className="sec">
             <div className="eyebrow">Looking ahead — {year + 1}</div>
-            <div className="goals">
+            <div className="recog-box">
               {goals.map((g, i) => (
                 <div className="goal" key={i}>
                   {g}
@@ -304,12 +304,15 @@ export default function Sheet({ sheet }: { sheet: SheetData }) {
 
         {/* NOTE */}
         {record?.note && (
-          <div className="note">
-            <p>{record.note}</p>
-            <div className="sign">
-              — <b>{sheet.signedBy}</b>
+          <section className="sec">
+            <div className="eyebrow">A note from us</div>
+            <div className="recog-box note">
+              <p>{record.note}</p>
+              <div className="sign">
+                — <b>{sheet.signedBy}</b>
+              </div>
             </div>
-          </div>
+          </section>
         )}
 
         <div className="foot">
@@ -538,7 +541,7 @@ export function SheetStyles() {
     .hr-sheet .qstat{display:flex;align-items:baseline;gap:8px;}
     .hr-sheet .qstat b{font-family:"Fraunces",serif;font-size:22px;color:#1f3b2e;font-weight:600;font-variant-numeric:tabular-nums;}
     .hr-sheet .qstat span{font-size:12px;color:#6c6f63;}
-    .hr-sheet .recog-box{background:#fff;border:1px solid #e5ddcc;border-radius:12px;padding:14px 18px;font-size:13px;color:#232419;line-height:1.5;}
+    .hr-sheet .recog-box{background:#fff;border:1px solid #e5ddcc;border-radius:12px;padding:15px 18px;font-size:14px;color:#232419;line-height:1.55;}
     .hr-sheet .owns div{font-weight:600;font-size:14px;color:#232419;margin-top:5px;}
     .hr-sheet .recog{flex:1;min-width:240px;font-size:13px;color:#232419;line-height:1.5;padding-left:16px;border-left:2px solid #9c7b43;}
     .hr-sheet .recog div{margin-top:5px;}
@@ -548,16 +551,13 @@ export function SheetStyles() {
     .hr-sheet .hbig{font-family:"Fraunces",serif;font-size:21px;color:#1f3b2e;font-weight:600;margin:7px 0 4px;line-height:1.05;}
     .hr-sheet .hd{font-size:12px;color:#6c6f63;}
     .hr-sheet .hwords{font-family:"Fraunces",serif;font-size:16px;color:#1f3b2e;font-weight:600;margin-top:7px;line-height:1.35;white-space:pre-line;}
-    .hr-sheet .goals{display:flex;flex-wrap:wrap;gap:14px;}
-    .hr-sheet .goal{flex:1 1 40%;break-inside:avoid;background:#1f3b2e;color:#fbf7ec;border-radius:12px;padding:16px 20px;font-family:"Fraunces",serif;font-weight:600;font-size:18px;line-height:1.3;}
-    .hr-sheet .note{margin-top:24px;background:#f0ebdd;border-left:3px solid #9c7b43;border-radius:0 10px 10px 0;padding:18px 22px;}
+    .hr-sheet .goal + .goal{margin-top:12px;padding-top:12px;border-top:1px solid #e5ddcc;}
     .hr-sheet .note p{margin:0;font-family:"Fraunces",serif;font-size:16px;line-height:1.55;color:#232419;}
     .hr-sheet .sign{margin-top:10px;font-size:13px;color:#6c6f63;}
     .hr-sheet .sign b{color:#232419;font-weight:600;}
     .hr-sheet .foot{margin-top:22px;padding-top:14px;border-top:1px solid #e5ddcc;display:flex;justify-content:space-between;font-size:11px;color:#6c6f63;}
     @media (max-width:620px){
       .hr-sheet .comp,.hr-sheet .perf,.hr-sheet .perf.three,.hr-sheet .hls{grid-template-columns:1fr;}
-      .hr-sheet .goals{flex-direction:column;}
       .hr-sheet .pad{padding:24px;}.hr-sheet .mast{padding:20px 24px;}.hr-sheet .mast h1{font-size:30px;}
     }
     .hr-sheets{display:flow-root;}
