@@ -1,4 +1,10 @@
-import { isFullYear, onTeam, yearValues, type YearRecords } from "./history";
+import {
+  isFullYear,
+  onTeam,
+  yearValues,
+  type YearRecords,
+  type YearValue,
+} from "./history";
 import { readGoals, type HrEmployee, type HrYearEnd } from "./types";
 
 /**
@@ -17,7 +23,7 @@ export interface MetricView {
   dotPct: number | null;
   delta: { pct: number; prevYear: number } | null;
   isBest: boolean;
-  years: { year: number; value: number }[]; // full years, oldest first
+  years: YearValue[]; // full years, oldest first
 }
 
 export type SheetRecord = Pick<

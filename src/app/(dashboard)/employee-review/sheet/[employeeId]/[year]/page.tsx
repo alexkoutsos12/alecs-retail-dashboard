@@ -18,6 +18,7 @@ import {
 import { isHrOwner } from "@/lib/hr/access";
 import type { HrEmployee, HrYearEnd } from "@/lib/hr/types";
 import {
+  changeLabel,
   comparisonYears,
   shortDate,
   stopsEarly,
@@ -495,6 +496,8 @@ function MetricBlock({
   unit: string;
   m: MetricView;
 }) {
+  // The year row already shows the change, unless last year is missing.
+  const delta = m.years.at(-1)?.pct === undefined ? m.delta : null;
   return (
     <div className="metric">
       <div className="mtop">
@@ -517,17 +520,20 @@ function MetricBlock({
             <div key={y.year} className={i === m.years.length - 1 ? "now" : ""}>
               <span>{y.year}</span>
               <b>{y.value.toLocaleString()}</b>
+              {y.pct !== undefined && (
+                <i className={y.pct > 0 ? "up" : ""}>{changeLabel(y.pct)}</i>
+              )}
             </div>
           ))}
         </div>
       )}
-      {(m.delta || m.isBest) && (
+      {(delta || m.isBest) && (
         <div className="trend">
-          {m.delta && (
+          {delta && (
             <span>
-              vs {m.delta.prevYear}{" "}
-              <span className={`d ${m.delta.pct >= 0 ? "up" : "flat"}`}>
-                {m.delta.pct >= 0 ? "▲" : "▼"} {Math.abs(m.delta.pct).toFixed(1)}%
+              vs {delta.prevYear}{" "}
+              <span className={`d ${delta.pct > 0 ? "up" : ""}`}>
+                {changeLabel(delta.pct)}
               </span>
             </span>
           )}
@@ -618,6 +624,8 @@ function SheetStyles() {
     .hr-sheet .years{display:flex;gap:22px;margin-top:12px;padding-top:10px;border-top:1px solid #e5ddcc;}
     .hr-sheet .years div{display:flex;flex-direction:column;font-size:11px;color:#6c6f63;}
     .hr-sheet .years b{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;}
+    .hr-sheet .years i{font-style:normal;font-size:11px;font-weight:600;white-space:nowrap;}
+    .hr-sheet .years i.up{color:#2f7d4f;}
     .hr-sheet .years .now b{color:#1f3b2e;font-weight:700;}
     .hr-sheet .trend{display:flex;gap:14px;margin-top:12px;font-size:12px;color:#6c6f63;align-items:center;flex-wrap:wrap;}
     .hr-sheet .trend .d{font-weight:700;}

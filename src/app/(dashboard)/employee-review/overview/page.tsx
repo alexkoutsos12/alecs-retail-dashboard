@@ -18,6 +18,7 @@ import {
 import { isHrOwner } from "@/lib/hr/access";
 import { suggestedHighlights } from "@/lib/hr/journal";
 import {
+  changeLabel,
   comparisonNotes,
   comparisonYears,
   defaultReviewYear,
@@ -880,13 +881,24 @@ function YearComparison({
         <tbody>
           {rows.map((row) => (
             <tr key={row.label}>
-              <td className="py-0.5">{row.label}</td>
-              {years.map((y) => (
-                <td key={y} className="py-0.5 text-right tabular-nums">
-                  {row.values.find((v) => v.year === y)?.value.toLocaleString() ??
-                    "—"}
-                </td>
-              ))}
+              <td className="py-1 align-top">{row.label}</td>
+              {years.map((y) => {
+                const v = row.values.find((x) => x.year === y);
+                return (
+                  <td key={y} className="py-1 text-right align-top tabular-nums">
+                    {v?.value.toLocaleString() ?? "—"}
+                    {v?.pct !== undefined && (
+                      <span
+                        className={`block text-xs ${
+                          v.pct > 0 ? "text-brand-green" : "text-brand-text/50"
+                        }`}
+                      >
+                        {changeLabel(v.pct)}
+                      </span>
+                    )}
+                  </td>
+                );
+              })}
             </tr>
           ))}
         </tbody>

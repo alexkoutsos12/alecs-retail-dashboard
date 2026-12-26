@@ -15,18 +15,37 @@ export const comparisonYears = (year: number) =>
 export const isFullYear = (emp: HrEmployee, y: number) =>
   !emp.hireDate || emp.hireDate <= `${y}-01-01`;
 
+export interface YearValue {
+  year: number;
+  value: number;
+  /** Percent change from the year before; absent when that year is missing. */
+  pct?: number;
+}
+
+/** "▲ 1.2%", "▼ 7.0%", or "No change". */
+export const changeLabel = (pct: number) =>
+  Math.abs(pct) < 0.05
+    ? "No change"
+    : `${pct > 0 ? "▲" : "▼"} ${Math.abs(pct).toFixed(1)}%`;
+
 /** Only full years are compared; a partial first year would mislead. */
 export function yearValues(
   emp: HrEmployee,
   year: number,
   records: YearRecords,
   key: TrendKey
-): { year: number; value: number }[] {
-  return comparisonYears(year).flatMap((y) => {
+): YearValue[] {
+  const values: YearValue[] = comparisonYears(year).flatMap((y) => {
     const value = records[y]?.selling?.[key];
     return isFullYear(emp, y) && typeof value === "number"
       ? [{ year: y, value }]
       : [];
+  });
+  return values.map((v) => {
+    const before = values.find((b) => b.year === v.year - 1);
+    return before && before.value > 0
+      ? { ...v, pct: ((v.value - before.value) / before.value) * 100 }
+      : v;
   });
 }
 
