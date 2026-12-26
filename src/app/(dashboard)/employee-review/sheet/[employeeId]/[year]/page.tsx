@@ -16,14 +16,16 @@ import {
 import { isHrOwner } from "@/lib/hr/access";
 import type { HrEmployee, HrYearEnd } from "@/lib/hr/types";
 import { readGoals } from "@/lib/hr/types";
+import {
+  comparisonYears,
+  isFullYear as isFull,
+  yearValues,
+} from "@/lib/hr/history";
 import { Printer, ArrowLeft } from "lucide-react";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 const money = (n: number) => `$${Math.round(n || 0).toLocaleString("en-US")}`;
-const isFull = (emp: HrEmployee, y: number) =>
-  !emp.hireDate || emp.hireDate < `${y}-01-01`;
-
 const RUNGS = ["Developing", "Solid", "Strong", "Top"] as const;
 type Rung = (typeof RUNGS)[number];
 
@@ -34,6 +36,7 @@ interface MetricView {
   dotPct: number | null;
   delta: { pct: number; prevYear: number } | null;
   isBest: boolean;
+  years: { year: number; value: number }[]; // full years, oldest first
 }
 
 export default function SheetPage() {
@@ -93,7 +96,7 @@ export default function SheetPage() {
 
       // Prior-year records for this employee (trend / personal best).
       const priorMap: Record<number, HrYearEnd> = {};
-      for (const y of [year - 1, year - 2, year - 3]) {
+      for (const y of comparisonYears(year).filter((y) => y !== year)) {
         const s = await getDoc(doc(db, "hrYearEnd", `${employeeId}_${y}`));
         if (s.exists()) priorMap[y] = s.data() as HrYearEnd;
       }
@@ -132,30 +135,21 @@ export default function SheetPage() {
     const value = record?.selling?.[key] ?? null;
     const curFull = emp ? isFull(emp, year) : false;
 
-    // Full years (incl. current) with data, newest first.
-    const fy: { y: number; v: number }[] = [];
-    for (const y of [year, year - 1, year - 2, year - 3]) {
-      if (!emp || !isFull(emp, y)) continue;
-      const rec = y === year ? record : prior[y];
-      const v = rec?.selling?.[key];
-      if (typeof v === "number") fy.push({ y, v });
-    }
-    fy.sort((a, b) => b.y - a.y);
+    const years = emp
+      ? yearValues(emp, year, { ...prior, [year]: record ?? undefined }, key)
+      : [];
+    const last = years.filter((x) => x.year < year).at(-1);
 
     let delta: MetricView["delta"] = null;
     let isBest = false;
-    if (curFull && typeof value === "number") {
-      const priorFull = fy.filter((x) => x.y < year);
-      if (priorFull.length && priorFull[0].v > 0) {
+    if (curFull && typeof value === "number" && last) {
+      if (last.value > 0) {
         delta = {
-          pct: ((value - priorFull[0].v) / priorFull[0].v) * 100,
-          prevYear: priorFull[0].y,
+          pct: ((value - last.value) / last.value) * 100,
+          prevYear: last.year,
         };
       }
-      if (fy.length > 1) {
-        const best = Math.max(...fy.map((x) => x.v));
-        isBest = value === best;
-      }
+      isBest = value === Math.max(...years.map((x) => x.value));
     }
 
     // Tier only for full-year full-timers with a cohort.
@@ -170,7 +164,7 @@ export default function SheetPage() {
       dotPct = max > min ? ((value - min) / (max - min)) * 100 : 50;
     }
 
-    return { value, firstYear: !curFull, tier, dotPct, delta, isBest };
+    return { value, firstYear: !curFull, tier, dotPct, delta, isBest, years };
   }
 
   // ─── Guards ────────────────────────────────────────────────────────────────
@@ -520,6 +514,16 @@ function MetricBlock({
         {m.value != null ? m.value.toLocaleString() : "—"}
       </div>
       <div className="unit">{unit}</div>
+      {m.years.length > 1 && (
+        <div className="years">
+          {m.years.map((y, i) => (
+            <div key={y.year} className={i === m.years.length - 1 ? "now" : ""}>
+              <span>{y.year}</span>
+              <b>{y.value.toLocaleString()}</b>
+            </div>
+          ))}
+        </div>
+      )}
       {(m.delta || m.isBest) && (
         <div className="trend">
           {m.delta && (
@@ -614,6 +618,10 @@ function SheetStyles() {
     .hr-sheet .tier.top{background:#eaf2ec;color:#2f7d4f;border:1px solid #cfe3d5;}
     .hr-sheet .tier.strong{background:#f3eede;color:#9c7b43;border:1px solid #e6d9b8;}
     .hr-sheet .tier.first{background:#f0ebdd;color:#6c6f63;border:1px solid #e5ddcc;}
+    .hr-sheet .years{display:flex;gap:22px;margin-top:12px;padding-top:10px;border-top:1px solid #e5ddcc;}
+    .hr-sheet .years div{display:flex;flex-direction:column;font-size:11px;color:#6c6f63;}
+    .hr-sheet .years b{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;}
+    .hr-sheet .years .now b{color:#1f3b2e;font-weight:700;}
     .hr-sheet .trend{display:flex;gap:14px;margin-top:12px;font-size:12px;color:#6c6f63;align-items:center;flex-wrap:wrap;}
     .hr-sheet .trend .d{font-weight:700;}
     .hr-sheet .trend .up{color:#2f7d4f;}

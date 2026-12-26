@@ -23,6 +23,7 @@ import {
   totalsByName,
   type PersonTotals,
 } from "@/lib/hr/journal";
+import { shortDate, stopsEarly } from "@/lib/hr/history";
 import type { HrEmployee, HrYearEnd } from "@/lib/hr/types";
 import { Upload, Check } from "lucide-react";
 
@@ -54,6 +55,7 @@ export default function ImportSalesPage() {
   const [rows, setRows] = useState<NameRow[]>([]);
   const [mapping, setMapping] = useState<Record<string, string>>({});
   const [fileName, setFileName] = useState("");
+  const [range, setRange] = useState<{ from: string; to: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -91,6 +93,7 @@ export default function ImportSalesPage() {
     setError(null);
     setStatus(null);
     setRows([]);
+    setRange(null);
     try {
       const buffer = await file.arrayBuffer();
       const lines = await readJournal(buffer, (c, t) =>
@@ -104,6 +107,14 @@ export default function ImportSalesPage() {
       fileYearsRef.current = [
         ...new Set(lines.map((l) => l.date.slice(0, 4))),
       ].sort();
+
+      let from = lines[0].date;
+      let to = from;
+      for (const { date } of lines) {
+        if (date < from) from = date;
+        if (date > to) to = date;
+      }
+      setRange({ from, to });
 
       const totals = totalsByName(lines);
       totalsRef.current = totals;
@@ -154,9 +165,12 @@ export default function ImportSalesPage() {
           .map((r) => r.name);
         if (mappedNames.length === 0) continue;
 
-        const selling = sellingStat(
-          mappedNames.flatMap((n) => totalsRef.current.get(n) ?? [])
-        );
+        const selling = {
+          ...sellingStat(
+            mappedNames.flatMap((n) => totalsRef.current.get(n) ?? [])
+          ),
+          ...(range ? { through: range.to } : {}),
+        };
 
         // Highlights already added from an earlier import are copies, so
         // refresh the ones that were left exactly as suggested.
@@ -277,6 +291,19 @@ export default function ImportSalesPage() {
           </span>
         )}
       </div>
+
+      {range && (
+        <p className="font-body text-sm text-brand-text/70 mb-4">
+          This file covers {shortDate(range.from)} to {shortDate(range.to)}.
+          {stopsEarly(range.to, Number(range.to.slice(0, 4))) && (
+            <span className="text-amber-700">
+              {" "}
+              It stops before the end of the year, so totals will be low next to
+              a full year.
+            </span>
+          )}
+        </p>
+      )}
 
       {/* Matching table */}
       {rows.length > 0 && (

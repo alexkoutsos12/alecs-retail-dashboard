@@ -17,6 +17,12 @@ import {
 import { isHrOwner } from "@/lib/hr/access";
 import { suggestedHighlights } from "@/lib/hr/journal";
 import {
+  comparisonNotes,
+  comparisonYears,
+  yearValues,
+  type YearRecords,
+} from "@/lib/hr/history";
+import {
   readGoals,
   type HrEmployee,
   type HrYearEnd,
@@ -80,6 +86,7 @@ export default function OverviewPage() {
   const [draft, setDraft] = useState<Draft>(blankDraft());
   const [loadingRecord, setLoadingRecord] = useState(false);
   const [recordExists, setRecordExists] = useState(false);
+  const [history, setHistory] = useState<YearRecords>({});
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -122,8 +129,16 @@ export default function OverviewPage() {
     setError(null);
     setStatus(null);
     try {
-      const ref = doc(db, "hrYearEnd", `${empId}_${year}`);
-      const snap = await getDoc(ref);
+      const years = comparisonYears(year);
+      const snaps = await Promise.all(
+        years.map((y) => getDoc(doc(db, "hrYearEnd", `${empId}_${y}`)))
+      );
+      setHistory(
+        Object.fromEntries(
+          years.map((y, i) => [y, snaps[i].data() as HrYearEnd | undefined])
+        )
+      );
+      const snap = snaps[years.indexOf(year)];
       if (snap.exists()) {
         const d = snap.data() as HrYearEnd;
         setDraft({
@@ -435,6 +450,9 @@ export default function OverviewPage() {
                 the Sales Journal for {year}.
               </p>
             )}
+            {selectedEmp && draft.selling && (
+              <YearComparison emp={selectedEmp} year={year} records={history} />
+            )}
           </Section>
 
           {/* STOCK */}
@@ -738,6 +756,61 @@ function TextArea({
         className={`${INPUT} resize-y`}
       />
     </Field>
+  );
+}
+
+/** Their own last three years, with the reason for any gap. */
+function YearComparison({
+  emp,
+  year,
+  records,
+}: {
+  emp: HrEmployee;
+  year: number;
+  records: YearRecords;
+}) {
+  const rows = [
+    { label: "Pairs sold", values: yearValues(emp, year, records, "unitsSold") },
+    {
+      label: "Cashiering tickets",
+      values: yearValues(emp, year, records, "cashieringTickets"),
+    },
+  ];
+  const years = comparisonYears(year);
+  const notes = comparisonNotes(emp, year, records);
+  return (
+    <div className="mt-5 pt-4 border-t border-brand-cream-dark font-body text-sm">
+      <table className="w-full max-w-md">
+        <thead>
+          <tr className="text-xs text-brand-text/50">
+            <th className="text-left font-normal pb-1">Year by year</th>
+            {years.map((y) => (
+              <th key={y} className="text-right font-normal pb-1">
+                {y}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.label}>
+              <td className="py-0.5">{row.label}</td>
+              {years.map((y) => (
+                <td key={y} className="py-0.5 text-right tabular-nums">
+                  {row.values.find((v) => v.year === y)?.value.toLocaleString() ??
+                    "—"}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {notes.map((n) => (
+        <p key={n} className="text-xs text-brand-text/60 mt-2">
+          {n}
+        </p>
+      ))}
+    </div>
   );
 }
 
