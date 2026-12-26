@@ -38,6 +38,7 @@ interface Aggregates {
   tickets: Map<string, Set<string>>; // by cashier name → distinct tickets
   monthly: Map<string, Map<string, number>>; // salesperson → "YYYY-MM" → units
   ticketTotals: Map<string, Map<string, { amt: number; date: string }>>; // salesperson → ticket → total
+  outlet: Map<string, number>; // salesperson → outlet items (perks === 1)
 }
 
 interface NameRow {
@@ -52,6 +53,7 @@ function emptyAgg(): Aggregates {
     tickets: new Map(),
     monthly: new Map(),
     ticketTotals: new Map(),
+    outlet: new Map(),
   };
 }
 
@@ -116,6 +118,12 @@ export default function ImportSalesPage() {
           else s.sales++;
           agg.sales.set(t.salesperson, s);
           if (!t.isReturn) {
+            if (t.perks === 1) {
+              agg.outlet.set(
+                t.salesperson,
+                (agg.outlet.get(t.salesperson) ?? 0) + 1
+              );
+            }
             const mo = (t.date || "").slice(0, 7);
             if (mo) {
               const mm: Map<string, number> =
@@ -191,6 +199,7 @@ export default function ImportSalesPage() {
 
         let totSales = 0;
         let totReturns = 0;
+        let outlet = 0;
         const tset = new Set<string>();
         const mo = new Map<string, number>();
         let biggest = { amt: 0, date: "" };
@@ -200,6 +209,7 @@ export default function ImportSalesPage() {
             totSales += s.sales;
             totReturns += s.returns;
           }
+          outlet += agg.outlet.get(name) ?? 0;
           agg.tickets.get(name)?.forEach((x) => tset.add(x));
           agg.monthly
             .get(name)
@@ -220,6 +230,7 @@ export default function ImportSalesPage() {
           unitsSold: totSales - totReturns,
           cashieringTickets: tset.size,
           returnsPct: totSales > 0 ? (totReturns / totSales) * 100 : 0,
+          outletItems: outlet,
           ...(biggest.amt > 0
             ? {
                 biggestSale: Math.round(biggest.amt * 100) / 100,

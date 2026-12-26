@@ -394,7 +394,7 @@ export default function OverviewPage() {
           {/* SELLING (read-only, from import) */}
           <Section title="Selling">
             {draft.selling ? (
-              <div className="grid grid-cols-3 gap-4 font-body text-sm">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 font-body text-sm">
                 <ReadStat
                   label="Units sold"
                   value={draft.selling.unitsSold?.toLocaleString() ?? "—"}
@@ -404,6 +404,10 @@ export default function OverviewPage() {
                   value={
                     draft.selling.cashieringTickets?.toLocaleString() ?? "—"
                   }
+                />
+                <ReadStat
+                  label="Outlet items"
+                  value={draft.selling.outletItems?.toLocaleString() ?? "—"}
                 />
                 <ReadStat
                   label="Returns"
