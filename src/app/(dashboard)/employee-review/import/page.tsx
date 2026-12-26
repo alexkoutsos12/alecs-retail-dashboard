@@ -30,9 +30,16 @@ const MONTHS = [
 ];
 
 interface SalesAgg {
-  sales: number;
-  returns: number;
+  sSales: number; // shoe sale lines (numeric shoe-size)
+  aSales: number; // all sale lines
+  sReturns: number;
+  aReturns: number;
 }
+
+// Shoes carry a numeric shoe-size ("120 W", "085"); accessories / fees have a
+// letter or blank size. The journal has no department column, so this is the
+// available signal for "pairs of shoes only".
+const isShoeSize = (s?: string) => /^\d/.test((s || "").trim());
 interface Aggregates {
   sales: Map<string, SalesAgg>; // by salesperson name
   tickets: Map<string, Set<string>>; // by cashier name → distinct tickets
@@ -43,7 +50,8 @@ interface Aggregates {
 
 interface NameRow {
   name: string;
-  units: number; // as salesperson (net)
+  shoeUnits: number; // net shoe units as salesperson
+  allUnits: number; // net units incl. accessories
   tickets: number; // as cashier (distinct)
 }
 
@@ -63,6 +71,7 @@ export default function ImportSalesPage() {
 
   const [employees, setEmployees] = useState<HrEmployee[]>([]);
   const [year, setYear] = useState(THIS_YEAR);
+  const [shoesOnly, setShoesOnly] = useState(true);
   const [parsing, setParsing] = useState(false);
   const [progress, setProgress] = useState(0);
   const [rows, setRows] = useState<NameRow[]>([]);
@@ -113,9 +122,20 @@ export default function ImportSalesPage() {
       const agg = emptyAgg();
       for (const t of txns) {
         if (t.salesperson) {
-          const s = agg.sales.get(t.salesperson) ?? { sales: 0, returns: 0 };
-          if (t.isReturn) s.returns++;
-          else s.sales++;
+          const shoe = isShoeSize(t.size);
+          const s = agg.sales.get(t.salesperson) ?? {
+            sSales: 0,
+            aSales: 0,
+            sReturns: 0,
+            aReturns: 0,
+          };
+          if (t.isReturn) {
+            s.aReturns++;
+            if (shoe) s.sReturns++;
+          } else {
+            s.aSales++;
+            if (shoe) s.sSales++;
+          }
           agg.sales.set(t.salesperson, s);
           if (!t.isReturn) {
             if (t.perks === 1) {
@@ -124,8 +144,9 @@ export default function ImportSalesPage() {
                 (agg.outlet.get(t.salesperson) ?? 0) + 1
               );
             }
+            // Standout month counts shoe pairs only.
             const mo = (t.date || "").slice(0, 7);
-            if (mo) {
+            if (mo && shoe) {
               const mm: Map<string, number> =
                 agg.monthly.get(t.salesperson) ?? new Map();
               mm.set(mo, (mm.get(mo) ?? 0) + 1);
@@ -158,11 +179,12 @@ export default function ImportSalesPage() {
           const s = agg.sales.get(name);
           return {
             name,
-            units: s ? s.sales - s.returns : 0,
+            shoeUnits: s ? s.sSales - s.sReturns : 0,
+            allUnits: s ? s.aSales - s.aReturns : 0,
             tickets: agg.tickets.get(name)?.size ?? 0,
           };
         })
-        .sort((a, b) => b.units - a.units || b.tickets - a.tickets);
+        .sort((a, b) => b.shoeUnits - a.shoeUnits || b.tickets - a.tickets);
       setRows(nameRows);
 
       // Auto-match from each employee's saved salesNames.
@@ -197,8 +219,10 @@ export default function ImportSalesPage() {
           .map((r) => r.name);
         if (mappedNames.length === 0) continue;
 
-        let totSales = 0;
-        let totReturns = 0;
+        let totSShoe = 0;
+        let totAShoe = 0;
+        let totSReturns = 0;
+        let totAReturns = 0;
         let outlet = 0;
         const tset = new Set<string>();
         const mo = new Map<string, number>();
@@ -206,8 +230,10 @@ export default function ImportSalesPage() {
         for (const name of mappedNames) {
           const s = agg.sales.get(name);
           if (s) {
-            totSales += s.sales;
-            totReturns += s.returns;
+            totSShoe += s.sSales;
+            totAShoe += s.aSales;
+            totSReturns += s.sReturns;
+            totAReturns += s.aReturns;
           }
           outlet += agg.outlet.get(name) ?? 0;
           agg.tickets.get(name)?.forEach((x) => tset.add(x));
@@ -226,10 +252,12 @@ export default function ImportSalesPage() {
             bestMo = k;
           }
         });
+        const sales = shoesOnly ? totSShoe : totAShoe;
+        const returns = shoesOnly ? totSReturns : totAReturns;
         const selling: HrSellingStat = {
-          unitsSold: totSales - totReturns,
+          unitsSold: sales - returns,
           cashieringTickets: tset.size,
-          returnsPct: totSales > 0 ? (totReturns / totSales) * 100 : 0,
+          returnsPct: sales > 0 ? (returns / sales) * 100 : 0,
           outletItems: outlet,
           ...(biggest.amt > 0
             ? {
@@ -323,6 +351,18 @@ export default function ImportSalesPage() {
             ))}
           </select>
         </label>
+        <label
+          className="flex items-center gap-2 font-body text-sm pb-2"
+          title="Count only pairs of shoes (numeric shoe-size); excludes socks, laces, polish, insoles and fees."
+        >
+          <input
+            type="checkbox"
+            checked={shoesOnly}
+            onChange={(e) => setShoesOnly(e.target.checked)}
+            className="accent-brand-green"
+          />
+          Count shoes only
+        </label>
         <label className="inline-flex items-center gap-2 bg-brand-green text-brand-cream font-body text-sm px-4 py-2 rounded cursor-pointer hover:bg-brand-green-mid transition-colors">
           <Upload className="w-4 h-4" />
           {parsing ? `Parsing… ${progress}%` : "Choose Sales Journal"}
@@ -367,7 +407,7 @@ export default function ImportSalesPage() {
                   >
                     <td className="px-3 py-2 font-medium">{r.name}</td>
                     <td className="px-3 py-2 text-right tabular-nums">
-                      {r.units.toLocaleString()}
+                      {(shoesOnly ? r.shoeUnits : r.allUnits).toLocaleString()}
                     </td>
                     <td className="px-3 py-2 text-right tabular-nums">
                       {r.tickets.toLocaleString()}
