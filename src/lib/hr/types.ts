@@ -53,6 +53,11 @@ export interface HrSellingStat {
   unitsSold: number;
   cashieringTickets: number;
   returnsPct: number; // returns as a share of their sales
+  // Auto-derived highlights from the same import.
+  biggestSale?: number; // largest single ticket total
+  biggestSaleDate?: string; // YYYY-MM-DD
+  standoutMonth?: string; // e.g. "November"
+  standoutMonthUnits?: number;
   unitsPrev?: number; // prior year, for the trend
   cashieringPrev?: number;
   unitsBest?: number; // personal best + the year it happened
