@@ -568,14 +568,35 @@ export function SheetStyles() {
       @page{size:letter;margin:.4in;}
       /* The app's own padding would push the first sheet down the page. */
       main > div:has(.hr-sheet){padding:0 !important;}
-      .hr-sheet{zoom:.95;overflow:visible;max-width:none;border:none;border-radius:0;}
-      .hr-sheet .pad{padding:10px 32px 0;}
-      .hr-sheet .mast{padding:20px 32px 18px;}
-      .hr-sheet .sec{padding-top:18px;}
-      .hr-sheet .brow{padding:7px 2px;}
+      body,main:has(.hr-sheet){background:#f7f3ea !important;}
+      .hr-sheet{zoom:.92;overflow:visible;max-width:none;border:none;border-radius:0;}
+      /* Tight enough that pay and all of Selling share page one. The padding
+         repeats on each page, so nothing touches the top edge. */
+      .hr-sheet .pad{padding:12px 32px;-webkit-box-decoration-break:clone;box-decoration-break:clone;}
+      .hr-sheet .mast{padding:14px 32px 12px;}
+      .hr-sheet .mast h1{font-size:32px;margin-top:6px;}
+      .hr-sheet .who{margin-top:8px;}
+      .hr-sheet .sec{padding-top:15px;}
+      .hr-sheet .sec:first-child{padding-top:2px;}
+      .hr-sheet .eyebrow{margin-bottom:9px;}
+      .hr-sheet .brow{padding:5px 2px;}
+      .hr-sheet .hero-num{font-size:48px;}
+      .hr-sheet .retire{padding:12px 18px;gap:8px 30px;}
+      .hr-sheet .metric{padding-top:12px;padding-bottom:12px;}
+      .hr-sheet .perf.three .metric{padding:13px 15px 12px;}
+      .hr-sheet .metric .big{font-size:34px;margin-top:6px;}
+      .hr-sheet .years{margin-top:9px;padding-top:8px;}
+      .hr-sheet .trend{margin-top:8px;}
+      .hr-sheet .overall{margin-bottom:11px;}
+      .hr-sheet .overall .gauge-wrap{margin-top:6px;}
+      .hr-sheet .overall p{margin-top:7px;}
+      .hr-sheet .perf.three .gauge-wrap{padding-top:11px;}
+      .hr-sheet .quiet{margin-top:11px;padding:9px 18px;}
+      .hr-sheet .foot{margin-top:16px;padding-top:10px;break-inside:avoid;break-before:avoid;}
       .hr-sheet .rungs span,.hr-sheet .gauge-cap,.hr-sheet .years i,.hr-sheet .years div{font-size:11.5px;}
       .hr-sheet .perf.three .rungs span{font-size:10px;}
-      .hr-sheet .sec,.hr-sheet .note,.hr-sheet .metric{break-inside:avoid;}
+      /* Keep each card whole, but let a section run on to the next page. */
+      .hr-sheet .comp,.hr-sheet .retire,.hr-sheet .metric,.hr-sheet .perf,.hr-sheet .quiet,.hr-sheet .actrow,.hr-sheet .recog-box,.hr-sheet .hls{break-inside:avoid;}
       .hr-sheet .eyebrow{break-after:avoid;}
       .hr-sheets .hr-sheet + .hr-sheet{margin-top:0;break-before:page;}
     }
