@@ -71,8 +71,9 @@ export default function Sheet({ sheet }: { sheet: SheetData }) {
           </span>
           {tenure != null && tenure > 0 && (
             <span>
-              <b>{tenure}</b>{" "}
-              {tenure === 1 ? "year with" : "years with"} Alec&apos;s Shoes
+              <b>{tenure}</b>
+              {/* One string: the build drops a space before an entity. */}
+              {tenure === 1 ? " year with Alec's Shoes" : " years with Alec's Shoes"}
             </span>
           )}
           {units.firstYear && <span className="chip">First year</span>}

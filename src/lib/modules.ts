@@ -284,6 +284,7 @@ export const appModules: AppModule[] = [
         href: "/employee-review/overview",
         icon: "Award",
       },
+      { label: "Team", href: "/employee-review/team", icon: "BarChart3" },
       { label: "Roster", href: "/employee-review/roster", icon: "Users" },
       {
         label: "Import Sales",
