@@ -331,7 +331,7 @@ export function parseSpecialOrders(buffer: ArrayBuffer): SpecialOrdersResult {
       const skuKey = list[0].sku;
       const dec = decBySku.get(skuKey) || 0;
       const remaining = list.slice(Math.min(dec, list.length));
-      outstanding.push(...remaining);
+      for (const item of remaining) outstanding.push(item);
     }
 
     if (outstanding.length === 0) continue;

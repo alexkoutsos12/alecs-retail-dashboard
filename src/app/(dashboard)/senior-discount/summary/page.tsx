@@ -313,7 +313,7 @@ export default function SeniorDiscountSummaryPage() {
             cacheRef.current.set(id, analysis);
           }
           if (!analysis) continue;
-          merged.push(...analysis.lines);
+          for (const l of analysis.lines) merged.push(l);
           if (analysis.reportedTotalDiscount != null) {
             reported = (reported ?? 0) + analysis.reportedTotalDiscount;
           }

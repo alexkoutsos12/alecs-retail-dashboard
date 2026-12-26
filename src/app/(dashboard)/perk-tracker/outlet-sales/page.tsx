@@ -251,7 +251,7 @@ export default function OutletSalesPage() {
 
         for (const id of ids) {
           if (cacheRef.current.has(id)) {
-            merged.push(...cacheRef.current.get(id)!);
+            for (const t of cacheRef.current.get(id)!) merged.push(t);
             continue;
           }
           const report = reports.find((r) => r.id === id);
@@ -261,7 +261,7 @@ export default function OutletSalesPage() {
           if (!res.ok) throw new Error(`Download failed (HTTP ${res.status})`);
           const txns: Transaction[] = await res.json();
           cacheRef.current.set(id, txns);
-          merged.push(...txns);
+          for (const t of txns) merged.push(t);
         }
 
         setTransactions(merged);
