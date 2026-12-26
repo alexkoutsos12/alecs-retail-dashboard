@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useMemo } from "react";
+import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
 import { db } from "@/lib/firebase";
 import {
@@ -649,6 +650,12 @@ export default function OverviewPage() {
                 {status}
               </span>
             )}
+            <Link
+              href={`/employee-review/sheet/${empId}/${year}`}
+              className="ml-auto flex items-center gap-1.5 font-body text-sm border border-brand-cream-dark rounded px-4 py-2 bg-white hover:bg-brand-cream transition-colors"
+            >
+              Preview sheet →
+            </Link>
           </div>
         </div>
       )}
