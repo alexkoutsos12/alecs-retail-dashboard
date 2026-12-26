@@ -13,7 +13,7 @@ export const comparisonYears = (year: number) =>
 
 /** Employed for all of year `y`. A missing hire date means long-tenured. */
 export const isFullYear = (emp: HrEmployee, y: number) =>
-  !emp.hireDate || emp.hireDate < `${y}-01-01`;
+  !emp.hireDate || emp.hireDate <= `${y}-01-01`;
 
 /** Only full years are compared; a partial first year would mislead. */
 export function yearValues(
