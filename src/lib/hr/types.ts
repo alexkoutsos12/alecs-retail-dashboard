@@ -40,6 +40,11 @@ export interface HrComp {
   healthEmployer: number; // employer-paid portion of health insurance
   retirement: number; // employer 401(k) contribution this year
   profitSharing: number;
+  /**
+   * Optional — payout for earned time off they chose not to take. Shows on
+   * the sheet only when > 0; rolls into total compensation.
+   */
+  ptoPayout?: number;
 }
 
 /** Retirement snapshot — hand-entered from the plan provider. */

@@ -47,7 +47,13 @@ interface Draft {
 
 function blankDraft(): Draft {
   return {
-    comp: { wages: 0, healthEmployer: 0, retirement: 0, profitSharing: 0 },
+    comp: {
+      wages: 0,
+      healthEmployer: 0,
+      retirement: 0,
+      profitSharing: 0,
+      ptoPayout: 0,
+    },
     retirement: { balance: 0, employerToDate: 0 },
     stockRecognition: "",
     buyingCategories: "",
@@ -126,6 +132,7 @@ export default function OverviewPage() {
             healthEmployer: d.comp?.healthEmployer ?? 0,
             retirement: d.comp?.retirement ?? 0,
             profitSharing: d.comp?.profitSharing ?? 0,
+            ptoPayout: d.comp?.ptoPayout ?? 0,
           },
           retirement: {
             balance: d.retirement?.balance ?? 0,
@@ -195,7 +202,8 @@ export default function OverviewPage() {
     (draft.comp.wages || 0) +
     (draft.comp.healthEmployer || 0) +
     (draft.comp.retirement || 0) +
-    (draft.comp.profitSharing || 0);
+    (draft.comp.profitSharing || 0) +
+    (draft.comp.ptoPayout || 0);
 
   function setComp(k: keyof HrComp, v: number) {
     setDraft((d) => ({ ...d, comp: { ...d.comp, [k]: v } }));
@@ -352,6 +360,11 @@ export default function OverviewPage() {
                 label="Profit sharing"
                 value={draft.comp.profitSharing}
                 onChange={(v) => setComp("profitSharing", v)}
+              />
+              <MoneyField
+                label="Unused PTO paid out (optional)"
+                value={draft.comp.ptoPayout ?? 0}
+                onChange={(v) => setComp("ptoPayout", v)}
               />
             </div>
             <p className="font-body text-sm text-brand-text/60 mt-3">
