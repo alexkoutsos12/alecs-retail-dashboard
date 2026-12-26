@@ -410,6 +410,12 @@ export default function OverviewPage() {
                 : "New record"}
           </span>
         )}
+        <Link
+          href={`/employee-review/print/${year}`}
+          className="ml-auto pb-2 font-body text-sm text-brand-green underline"
+        >
+          Print all {year} sheets
+        </Link>
       </div>
 
       {error && (
