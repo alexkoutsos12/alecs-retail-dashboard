@@ -455,12 +455,12 @@ export default function OverviewPage() {
           <Section title="Total compensation">
             <div className="grid grid-cols-2 gap-4">
               <MoneyField
-                label="Wages"
+                label="Gross wages"
                 value={draft.comp.wages}
                 onChange={(v) => setComp("wages", v)}
               />
               <MoneyField
-                label="Health insurance (employer-paid)"
+                label="Health insurance coverage / stipend (employer-paid)"
                 value={draft.comp.healthEmployer}
                 onChange={(v) => setComp("healthEmployer", v)}
               />

@@ -23,12 +23,12 @@ export default function Sheet({ sheet }: { sheet: SheetData }) {
   const comp = record?.comp;
   const compItems = comp
     ? [
-        { k: "Wages", v: comp.wages || 0, c: "#1f3b2e", sub: "" },
+        { k: "Gross wages", v: comp.wages || 0, c: "#1f3b2e", sub: "" },
         {
-          k: "Health insurance",
+          k: "Health insurance coverage / stipend",
           v: comp.healthEmployer || 0,
           c: "#35594a",
-          sub: "(employer-paid)",
+          sub: "",
         },
         { k: "401(k) contribution", v: comp.retirement || 0, c: "#9c7b43", sub: "" },
         { k: "Profit sharing", v: comp.profitSharing || 0, c: "#c7a569", sub: "" },
