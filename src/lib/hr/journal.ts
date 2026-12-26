@@ -117,26 +117,27 @@ export function importedHighlights(selling?: HrSellingStat): HrHighlight[] {
       value: `$${selling.biggestSale.toLocaleString("en-US", {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
-      })}`,
-      detail: longDate(selling.biggestSaleDate),
+      })}\n${longDate(selling.biggestSaleDate)}`.trim(),
+      written: false,
     });
   }
   if (selling?.standoutMonth) {
     out.push({
       cap: STANDOUT_MONTH,
-      value: selling.standoutMonth,
-      detail: selling.standoutMonthUnits
-        ? `${selling.standoutMonthUnits.toLocaleString("en-US")} pairs — your strongest month`
-        : "",
+      value: selling.standoutMonthUnits
+        ? `${selling.standoutMonth}\n${selling.standoutMonthUnits.toLocaleString("en-US")} pairs — your strongest month`
+        : selling.standoutMonth,
+      written: false,
     });
   }
-  const [best, ...rest] = selling?.bestDays ?? [];
-  if (best) {
-    const day = (d: string) => longDate(d).split(",")[0];
+  const days = selling?.bestDays ?? [];
+  if (days.length > 0) {
     out.push({
-      cap: `Top ${rest.length + 1} selling days`,
-      value: `${best.pairs} pairs on ${day(best.date)}`,
-      detail: rest.map((d) => `${d.pairs} pairs on ${day(d.date)}`).join(" · "),
+      cap: `Top ${days.length} selling days`,
+      value: days
+        .map((d) => `${d.pairs} pairs on ${longDate(d.date).split(",")[0]}`)
+        .join("\n"),
+      written: false,
     });
   }
   return out;

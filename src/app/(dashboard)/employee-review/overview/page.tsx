@@ -31,6 +31,7 @@ import { LEAVE_MESSAGE, useUnsavedWarning } from "@/lib/hr/useUnsavedWarning";
 import {
   BUYING_THANKS,
   readGoals,
+  readHighlights,
   type HrEmployee,
   type HrYearEnd,
   type HrComp,
@@ -210,7 +211,7 @@ export default function OverviewPage() {
           selling: d.selling,
           stockRecognition: d.stockRecognition ?? "",
           buyingRecognition: d.buyingRecognition ?? "",
-          highlights: d.highlights ?? [],
+          highlights: readHighlights(d.highlights),
           goals: readGoals(d.goals),
           note: d.note ?? "",
         };
@@ -297,7 +298,7 @@ export default function OverviewPage() {
   function addHighlight() {
     setDraft((d) => ({
       ...d,
-      highlights: [...d.highlights, { cap: "", value: "", detail: "" }],
+      highlights: [...d.highlights, { cap: "", value: "", written: true }],
     }));
   }
   function addSuggested(h: HrHighlight) {
@@ -580,7 +581,7 @@ export default function OverviewPage() {
                     onClick={() => addSuggested(s)}
                     className="font-body text-xs border border-brand-cream-dark rounded-full px-3 py-1 bg-white hover:bg-brand-cream transition-colors"
                   >
-                    + {s.cap}: {s.value}
+                    + {s.cap}: {s.value.split("\n")[0]}
                   </button>
                 ))}
               </div>
@@ -597,62 +598,34 @@ export default function OverviewPage() {
                     key={i}
                     className="border border-brand-cream-dark rounded-lg p-3"
                   >
-                    <div className="grid grid-cols-2 gap-3">
-                      <Field label="Label">
-                        <input
-                          type="text"
-                          value={h.cap}
-                          onChange={(e) =>
-                            setHighlight(i, { cap: e.target.value })
-                          }
-                          placeholder="e.g. Biggest single sale"
-                          className={INPUT}
-                        />
-                      </Field>
-                      <Field label="Value">
-                        <input
-                          type="text"
-                          value={h.value}
-                          onChange={(e) =>
-                            setHighlight(i, { value: e.target.value })
-                          }
-                          placeholder="e.g. $890 / November / Our go-to"
-                          className={INPUT}
-                        />
-                      </Field>
-                    </div>
-                    <div className="mt-3">
-                      <Field label="Detail">
-                        <input
-                          type="text"
-                          value={h.detail}
-                          onChange={(e) =>
-                            setHighlight(i, { detail: e.target.value })
-                          }
-                          className={INPUT}
-                        />
-                      </Field>
-                    </div>
-                    <div className="flex items-center justify-between mt-3">
-                      <label className="flex items-center gap-1.5 font-body text-sm text-brand-text/70">
-                        <input
-                          type="checkbox"
-                          checked={!!h.written}
-                          onChange={(e) =>
-                            setHighlight(i, { written: e.target.checked })
-                          }
-                          className="accent-brand-green"
-                        />
-                        Written (“beyond the numbers”)
-                      </label>
+                    <div className="flex items-end gap-3 mb-3">
+                      <div className="flex-1">
+                        <Field label="Heading">
+                          <input
+                            type="text"
+                            value={h.cap}
+                            onChange={(e) =>
+                              setHighlight(i, { cap: e.target.value })
+                            }
+                            placeholder="e.g. Beyond the numbers"
+                            className={INPUT}
+                          />
+                        </Field>
+                      </div>
                       <button
                         onClick={() => removeHighlight(i)}
-                        className="text-brand-text/40 hover:text-red-600"
+                        className="text-brand-text/40 hover:text-red-600 pb-2"
                         aria-label="Remove highlight"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
+                    <TextArea
+                      label="What it says"
+                      placeholder="A sentence or two about them"
+                      value={h.value}
+                      onChange={(v) => setHighlight(i, { value: v })}
+                    />
                   </div>
                 ))}
               </div>

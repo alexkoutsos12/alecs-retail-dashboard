@@ -91,10 +91,22 @@ export function readGoals(saved: unknown): string[] {
 
 export interface HrHighlight {
   cap: string; // e.g. "Biggest single sale"
-  value: string; // e.g. "$890"
-  detail: string;
-  written?: boolean; // owner-written "beyond the numbers" card
+  value: string; // the text; a number card prints its first line large
+  detail?: string; // no longer entered; kept for older records
+  written?: boolean; // the owners' own words rather than a number from sales
 }
+
+const FROM_SALES = /^(Biggest single sale|Standout month|Top \d selling days)$/;
+
+/** Highlights as one text each; older ones kept a value and a detail. */
+export const readHighlights = (list?: HrHighlight[]): HrHighlight[] =>
+  (list ?? []).map(({ cap, value, detail, written }) => ({
+    cap,
+    value: [value, ...(detail ? detail.split(" · ") : [])]
+      .filter(Boolean)
+      .join("\n"),
+    written: written ?? !FROM_SALES.test(cap),
+  }));
 
 /** Printed for anyone who buys, unless something else is written for them. */
 export const BUYING_THANKS =

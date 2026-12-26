@@ -262,13 +262,28 @@ export default function Sheet({ sheet }: { sheet: SheetData }) {
           <section className="sec">
             <div className="eyebrow">Highlights of your year</div>
             <div className="hls">
-              {record!.highlights.map((h, i) => (
-                <div className={`hl${h.written ? " written" : ""}`} key={i}>
-                  <div className="cap">{h.cap || "Highlight"}</div>
-                  <div className="hbig">{h.value}</div>
-                  {h.detail && <div className="hd">{h.detail}</div>}
-                </div>
-              ))}
+              {record!.highlights.map((h, i) => {
+                // Sheets finalized early on still have a separate detail.
+                const words = h.written && !h.detail;
+                const [first, ...rest] = h.value.split("\n");
+                return (
+                  <div className={`hl${h.written ? " written" : ""}`} key={i}>
+                    <div className="cap">{h.cap || "Highlight"}</div>
+                    {words ? (
+                      <div className="hd">{h.value}</div>
+                    ) : (
+                      <>
+                        <div className="hbig">{first}</div>
+                        {[...rest, h.detail].filter(Boolean).map((line, j) => (
+                          <div className="hd" key={j}>
+                            {line}
+                          </div>
+                        ))}
+                      </>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </section>
         )}
@@ -533,7 +548,8 @@ export function SheetStyles() {
     .hr-sheet .hl .cap{color:#9c7b43;}
     .hr-sheet .hbig{font-family:"Fraunces",serif;font-size:21px;color:#1f3b2e;font-weight:600;margin:7px 0 4px;line-height:1.05;}
     .hr-sheet .hd{font-size:12px;color:#6c6f63;}
-    .hr-sheet .hl.written .hd{font-size:13px;color:#232419;}
+    .hr-sheet .hl.written .hd{font-size:13px;line-height:1.5;color:#232419;white-space:pre-line;}
+    .hr-sheet .hl.written .cap + .hd{margin-top:7px;}
     .hr-sheet .goals{display:flex;flex-wrap:wrap;gap:14px;}
     .hr-sheet .goal{flex:1 1 40%;break-inside:avoid;background:#1f3b2e;color:#fbf7ec;border-radius:12px;padding:16px 20px;font-family:"Fraunces",serif;font-weight:600;font-size:18px;line-height:1.3;}
     .hr-sheet .note{margin-top:24px;background:#f0ebdd;border-left:3px solid #9c7b43;border-radius:0 10px 10px 0;padding:18px 22px;}

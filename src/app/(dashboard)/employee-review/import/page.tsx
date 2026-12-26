@@ -31,6 +31,7 @@ import {
   stopsEarly,
 } from "@/lib/hr/history";
 import type { HrEmployee, HrYearEnd } from "@/lib/hr/types";
+import { readHighlights } from "@/lib/hr/types";
 import { Upload, Check } from "lucide-react";
 
 const INPUT =
@@ -38,8 +39,9 @@ const INPUT =
 
 /** "$1,064.5" and "$1,064.50" are the same highlight. */
 const sameValue = (a: string, b: string) => {
-  const plain = (v: string) => v.replace(/[$,]/g, "").trim();
-  return plain(a) === plain(b) || Number(plain(a)) === Number(plain(b));
+  const plain = (v: string) =>
+    v.replace(/[$,]/g, "").replace(/(\.\d)$/m, "$10").trim();
+  return plain(a) === plain(b);
 };
 
 interface NameRow {
@@ -187,17 +189,16 @@ export default function ImportSalesPage() {
         }
         const before = importedHighlights(existing?.selling);
         const after = importedHighlights(selling);
-        const highlights = existing?.highlights?.map((h) => {
-          const untouched = before.some(
-            (b) =>
-              b.cap === h.cap &&
-              b.detail === h.detail &&
-              sameValue(b.value, h.value)
-          );
-          return untouched
-            ? { ...h, ...after.find((a) => a.cap === h.cap) }
-            : h;
-        });
+        const highlights =
+          existing?.highlights &&
+          readHighlights(existing.highlights).map((h) => {
+            const untouched = before.some(
+              (b) => b.cap === h.cap && sameValue(b.value, h.value)
+            );
+            return untouched
+              ? { ...h, ...after.find((a) => a.cap === h.cap) }
+              : h;
+          });
 
         await setDoc(
           ref,

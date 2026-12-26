@@ -9,6 +9,7 @@ import {
 import {
   BUYING_THANKS,
   readGoals,
+  readHighlights,
   type HrEmployee,
   type HrYearEnd,
 } from "./types";
@@ -201,7 +202,7 @@ export function buildSheet(
           buyingRecognition: emp.activities?.includes("buying")
             ? r.buyingRecognition || BUYING_THANKS
             : undefined,
-          highlights: r.highlights ?? [],
+          highlights: readHighlights(r.highlights),
           goals: readGoals(r.goals),
           note: r.note ?? "",
         }
