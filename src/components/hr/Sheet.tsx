@@ -2,7 +2,12 @@
 
 import { useEffect } from "react";
 import { changeLabel } from "@/lib/hr/history";
-import { FIRST_RUNGS, type MetricView, type SheetData } from "@/lib/hr/sheet";
+import {
+  FIRST_RUNGS,
+  type MetricView,
+  type Rating,
+  type SheetData,
+} from "@/lib/hr/sheet";
 
 const money = (n: number) => `$${Math.round(n || 0).toLocaleString("en-US")}`;
 
@@ -11,6 +16,9 @@ export default function Sheet({ sheet }: { sheet: SheetData }) {
   const { year } = sheet;
   const { emp, record, units, cashiering, storeAvgReturns } = sheet;
   const sell = record?.selling;
+  const rungs = sheet.rungs ?? FIRST_RUNGS;
+  // Sheets finalized before the overall rating keep their original layout.
+  const { outlet, overall } = sheet;
 
   const comp = record?.comp;
   const compItems = comp
@@ -61,7 +69,7 @@ export default function Sheet({ sheet }: { sheet: SheetData }) {
           <span>
             Prepared for <b>{emp.name}</b>
           </span>
-          {tenure != null && tenure >= 0 && (
+          {tenure != null && tenure > 0 && (
             <span>
               <b>{tenure}</b> {tenure === 1 ? "year" : "years"} with Alec&apos;s
               Shoes
@@ -158,23 +166,47 @@ export default function Sheet({ sheet }: { sheet: SheetData }) {
         {sell && (
           <section className="sec">
             <div className="eyebrow">Selling</div>
-            <div className="perf">
+            {overall && (
+              <div className="metric overall">
+                <div className="mtop">
+                  <h3>Overall on the floor</h3>
+                  <TierBadge tier={overall.tier} />
+                </div>
+                <Gauge rating={overall} rungs={rungs} />
+                <p>
+                  Pairs sold count for half. Outlet pairs and cashiering count
+                  for a quarter each.
+                </p>
+              </div>
+            )}
+            <div className={outlet ? "perf three" : "perf"}>
               <MetricBlock
                 title="Pairs sold"
                 unit={`pairs sold in ${year}`}
                 m={units}
-                rungs={sheet.rungs ?? FIRST_RUNGS}
+                rungs={rungs}
+                gauge={!outlet}
               />
+              {outlet && (
+                <MetricBlock
+                  title="Outlet pairs"
+                  unit="of those were outlet pairs"
+                  m={outlet}
+                  rungs={rungs}
+                />
+              )}
               <MetricBlock
                 title="Cashiering tickets"
                 unit={`tickets rung in ${year}`}
                 m={cashiering}
-                rungs={sheet.rungs ?? FIRST_RUNGS}
+                rungs={rungs}
+                gauge={!outlet}
               />
             </div>
-            {(sell.outletItems ?? 0) > 0 || sell.returnsPct != null ? (
+            {(!outlet && (sell.outletItems ?? 0) > 0) ||
+            sell.returnsPct != null ? (
               <div className="quiet">
-                {(sell.outletItems ?? 0) > 0 && (
+                {!outlet && (sell.outletItems ?? 0) > 0 && (
                   <div className="qstat">
                     <b>{(sell.outletItems ?? 0).toLocaleString()}</b>
                     <span>outlet pairs sold — pitching in across the store</span>
@@ -283,11 +315,13 @@ function MetricBlock({
   unit,
   m,
   rungs,
+  gauge = false,
 }: {
   title: string;
   unit: string;
   m: MetricView;
   rungs: string[];
+  gauge?: boolean;
 }) {
   // The year row already shows the change, unless last year is missing.
   const delta = m.years.at(-1)?.pct === undefined ? m.delta : null;
@@ -296,10 +330,8 @@ function MetricBlock({
       <div className="mtop">
         <h3>{title}</h3>
         {m.tier ? (
-          <span className={`tier ${m.tier === "Top" ? "top" : "strong"}`}>
-            {m.tier}
-          </span>
-        ) : m.firstYear ? (
+          <TierBadge tier={m.tier} />
+        ) : gauge && m.firstYear ? (
           <span className="tier first">First year</span>
         ) : null}
       </div>
@@ -333,30 +365,42 @@ function MetricBlock({
           {m.isBest && <span className="star">★ Your personal best</span>}
         </div>
       )}
-      {m.tier && m.dotPct != null && (
-        <div className="gauge-wrap">
-          <div className="gauge-cap">
-            <span>Full-time team</span>
-            <span>Where you land</span>
-          </div>
-          <div className="gauge">
-            <span className="tick" style={{ left: "25%" }} />
-            <span className="tick" style={{ left: "50%" }} />
-            <span className="tick" style={{ left: "75%" }} />
-            <span
-              className="dot"
-              style={{ left: `${Math.max(2, Math.min(98, m.dotPct))}%` }}
-            />
-          </div>
-          <div className="rungs">
-            {rungs.map((r) => (
-              <span key={r} className={r === m.tier ? "on" : ""}>
-                {r}
-              </span>
-            ))}
-          </div>
-        </div>
+      {gauge && m.tier && m.dotPct != null && (
+        <Gauge rating={{ tier: m.tier, dotPct: m.dotPct }} rungs={rungs} />
       )}
+    </div>
+  );
+}
+
+function TierBadge({ tier }: { tier: string }) {
+  return (
+    <span className={`tier ${tier === "Top" ? "top" : "strong"}`}>{tier}</span>
+  );
+}
+
+function Gauge({ rating, rungs }: { rating: Rating; rungs: string[] }) {
+  return (
+    <div className="gauge-wrap">
+      <div className="gauge-cap">
+        <span>Full-time team</span>
+        <span>Where you land</span>
+      </div>
+      <div className="gauge">
+        <span className="tick" style={{ left: "25%" }} />
+        <span className="tick" style={{ left: "50%" }} />
+        <span className="tick" style={{ left: "75%" }} />
+        <span
+          className="dot"
+          style={{ left: `${Math.max(2, Math.min(98, rating.dotPct))}%` }}
+        />
+      </div>
+      <div className="rungs">
+        {rungs.map((r) => (
+          <span key={r} className={r === rating.tier ? "on" : ""}>
+            {r}
+          </span>
+        ))}
+      </div>
     </div>
   );
 }
@@ -418,6 +462,16 @@ export function SheetStyles() {
     .hr-sheet .cap{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:#9c7b43;font-weight:700;}
     .hr-sheet .rnote{flex:1;min-width:230px;font-size:12px;color:#6c6f63;line-height:1.5;padding-left:16px;border-left:2px solid #e5ddcc;}
     .hr-sheet .perf{display:grid;grid-template-columns:1fr 1fr;gap:18px;}
+    .hr-sheet .perf.three{grid-template-columns:repeat(3,1fr);gap:14px;}
+    .hr-sheet .perf.three .metric{padding:16px 15px;}
+    .hr-sheet .perf.three h3{white-space:nowrap;}
+    .hr-sheet .perf.three .years{gap:6px;justify-content:space-between;}
+    .hr-sheet .perf.three .years b{font-size:14px;}
+    .hr-sheet .overall{margin-bottom:14px;}
+    .hr-sheet .overall h3{font-size:19px;}
+    .hr-sheet .overall .tier{font-size:13px;padding:5px 14px;}
+    .hr-sheet .overall .rungs span{font-size:12px;}
+    .hr-sheet .overall p{margin:10px 0 0;font-size:12px;color:#6c6f63;}
     .hr-sheet .metric{background:#fff;border:1px solid #e5ddcc;border-radius:12px;padding:16px 18px;}
     .hr-sheet .mtop{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;}
     .hr-sheet .metric h3{font-size:15px;font-weight:600;color:#232419;}
@@ -468,7 +522,7 @@ export function SheetStyles() {
     .hr-sheet .sign b{color:#232419;font-weight:600;}
     .hr-sheet .foot{margin-top:22px;padding-top:14px;border-top:1px solid #e5ddcc;display:flex;justify-content:space-between;font-size:11px;color:#6c6f63;}
     @media (max-width:620px){
-      .hr-sheet .comp,.hr-sheet .perf,.hr-sheet .hls{grid-template-columns:1fr;}
+      .hr-sheet .comp,.hr-sheet .perf,.hr-sheet .perf.three,.hr-sheet .hls{grid-template-columns:1fr;}
       .hr-sheet .goals{flex-direction:column;}
       .hr-sheet .pad{padding:24px;}.hr-sheet .mast{padding:20px 24px;}.hr-sheet .mast h1{font-size:30px;}
     }

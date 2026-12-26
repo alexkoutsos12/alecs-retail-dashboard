@@ -61,7 +61,7 @@ export interface HrSellingStat {
   unitsSold: number;
   cashieringTickets: number;
   returnsPct: number; // returns as a share of their sales
-  outletItems?: number; // $1 "perked" outlet items moved — a store-first contribution
+  outletItems?: number; // $1 "perked" outlet pairs, already included in unitsSold
   through?: string; // last sale date in the imported file, YYYY-MM-DD
   // Auto-derived highlights from the same import.
   biggestSale?: number; // their own net shoe dollars on one ticket

@@ -2,7 +2,7 @@ import type { HrEmployee, HrYearEnd } from "./types";
 
 /** Records for one employee, by year. */
 export type YearRecords = Record<number, HrYearEnd | undefined>;
-export type TrendKey = "unitsSold" | "cashieringTickets";
+export type TrendKey = "unitsSold" | "outletItems" | "cashieringTickets";
 
 /** How many earlier years to compare against. */
 export const PRIOR_YEARS = 2;

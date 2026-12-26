@@ -519,7 +519,7 @@ export default function OverviewPage() {
                   }
                 />
                 <ReadStat
-                  label="Outlet items"
+                  label="Outlet pairs (included in pairs sold)"
                   value={draft.selling.outletItems?.toLocaleString() ?? "—"}
                 />
                 <ReadStat
@@ -864,6 +864,10 @@ function YearComparison({
 }) {
   const rows = [
     { label: "Pairs sold", values: yearValues(emp, year, records, "unitsSold") },
+    {
+      label: "Outlet pairs",
+      values: yearValues(emp, year, records, "outletItems"),
+    },
     {
       label: "Cashiering tickets",
       values: yearValues(emp, year, records, "cashieringTickets"),

@@ -2,6 +2,7 @@ import {
   isFullYear,
   onTeam,
   yearValues,
+  type TrendKey,
   type YearRecords,
   type YearValue,
 } from "./history";
@@ -16,6 +17,18 @@ import { readGoals, type HrEmployee, type HrYearEnd } from "./types";
 export const RUNGS = ["Contributing", "Solid", "Strong", "Top"];
 /** Labels on sheets finalized before they were stored with the sheet. */
 export const FIRST_RUNGS = ["Developing", "Solid", "Strong", "Top"];
+
+export interface Rating {
+  tier: string;
+  dotPct: number;
+}
+
+/** What each part counts toward the overall rating (approved by Alex). */
+export const OVERALL_WEIGHTS: Record<TrendKey, number> = {
+  unitsSold: 0.5,
+  outletItems: 0.25,
+  cashieringTickets: 0.25,
+};
 
 export interface MetricView {
   value: number | null;
@@ -45,7 +58,11 @@ export interface SheetData {
   emp: Pick<HrEmployee, "name" | "hireDate" | "activities">;
   record: SheetRecord | null;
   units: MetricView;
+  /** Missing on sheets finalized before the overall rating existed. */
+  outlet?: MetricView;
   cashiering: MetricView;
+  /** The three together; null for anyone who isn't rated. */
+  overall?: Rating | null;
   storeAvgReturns: number | null;
   signedBy: string;
   rungs?: string[];
@@ -65,13 +82,30 @@ export function median(values: number[]): number {
  * is Solid, and further below is Contributing. The bar runs from 50% below to
  * 50% above, which puts each rating over its own quarter.
  */
-export function rate(value: number, middle: number) {
+export function rate(value: number, middle: number): Rating {
   const position = value / middle - 0.5; // 0.5 is the middle of the team
   const rung = Math.max(0, Math.min(3, Math.floor(position * 4)));
   return {
     tier: RUNGS[rung],
     dotPct: Math.max(4, Math.min(96, position * 100)),
   };
+}
+
+/**
+ * Blend the three numbers, each as a multiple of the middle of the team. Each
+ * is held between half and one and a half times the middle, so one very high
+ * or low number can't decide the whole rating.
+ */
+export function rateOverall(
+  values: Record<TrendKey, number>,
+  middles: Record<TrendKey, number>
+): Rating {
+  let score = 0;
+  for (const key of Object.keys(OVERALL_WEIGHTS) as TrendKey[]) {
+    const multiple = Math.max(0.5, Math.min(1.5, values[key] / middles[key]));
+    score += OVERALL_WEIGHTS[key] * multiple;
+  }
+  return rate(score, 1);
 }
 
 export function buildSheet(
@@ -85,12 +119,12 @@ export function buildSheet(
   const inCohort = (e: HrEmployee) =>
     e.fullTime && onTeam(e, year) && isFullYear(e, year);
   const cohort = roster.filter(inCohort);
-  const values = (key: "unitsSold" | "cashieringTickets" | "returnsPct") =>
+  const values = (key: TrendKey | "returnsPct") =>
     cohort
       .map((e) => yearRecords.get(e.id)?.selling?.[key])
       .filter((v): v is number => typeof v === "number");
 
-  const metric = (key: "unitsSold" | "cashieringTickets"): MetricView => {
+  const metric = (key: TrendKey): MetricView => {
     const value = ownRecords[year]?.selling?.[key] ?? null;
     const full = isFullYear(emp, year);
     const years = yearValues(emp, year, ownRecords, key);
@@ -124,6 +158,26 @@ export function buildSheet(
     };
   };
 
+  const units = metric("unitsSold");
+  const outlet = metric("outletItems");
+  const cashiering = metric("cashieringTickets");
+  // Only when all three are rated, so a missing number can't skew it.
+  const overall =
+    units.tier && outlet.tier && cashiering.tier
+      ? rateOverall(
+          {
+            unitsSold: units.value ?? 0,
+            outletItems: outlet.value ?? 0,
+            cashieringTickets: cashiering.value ?? 0,
+          },
+          {
+            unitsSold: median(values("unitsSold")),
+            outletItems: median(values("outletItems")),
+            cashieringTickets: median(values("cashieringTickets")),
+          }
+        )
+      : null;
+
   const returns = values("returnsPct");
   const r = ownRecords[year];
   return {
@@ -146,8 +200,10 @@ export function buildSheet(
           note: r.note ?? "",
         }
       : null,
-    units: metric("unitsSold"),
-    cashiering: metric("cashieringTickets"),
+    units,
+    outlet,
+    cashiering,
+    overall,
     storeAvgReturns: returns.length
       ? returns.reduce((a, b) => a + b, 0) / returns.length
       : null,
