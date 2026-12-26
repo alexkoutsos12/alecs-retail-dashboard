@@ -174,8 +174,7 @@ export default function Sheet({ sheet }: { sheet: SheetData }) {
                 </div>
                 <Gauge rating={overall} rungs={rungs} />
                 <p>
-                  Pairs sold count for half. Outlet pairs and cashiering count
-                  for a quarter each.
+                  Looks at pairs sold, outlet pairs and cashiering together.
                 </p>
               </div>
             )}
