@@ -242,20 +242,18 @@ export default function Sheet({ sheet }: { sheet: SheetData }) {
             (record?.buyingCategories?.length ?? 0) > 0) && (
             <section className="sec">
               <div className="eyebrow">Buying</div>
-              <div className="actrow">
-                {(record?.buyingCategories?.length ?? 0) > 0 && (
+              {/* Only sheets finalized early on list categories. */}
+              {(record?.buyingCategories?.length ?? 0) > 0 && (
+                <div className="actrow">
                   <div className="owns">
                     <span className="cap">Categories owned</span>
                     <div>{record!.buyingCategories!.join(" · ")}</div>
                   </div>
-                )}
-                {record?.buyingRecognition && (
-                  <div className="recog">
-                    <span className="cap">Recognition</span>
-                    <div>{record.buyingRecognition}</div>
-                  </div>
-                )}
-              </div>
+                </div>
+              )}
+              {record?.buyingRecognition && (
+                <div className="recog-box">{record.buyingRecognition}</div>
+              )}
             </section>
           )}
 

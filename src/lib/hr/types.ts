@@ -68,6 +68,7 @@ export interface HrSellingStat {
   biggestSaleDate?: string; // YYYY-MM-DD
   standoutMonth?: string; // e.g. "November"
   standoutMonthUnits?: number;
+  bestDays?: { date: string; pairs: number }[]; // three biggest days, best first
   unitsPrev?: number; // prior year, for the trend
   cashieringPrev?: number;
   unitsBest?: number; // personal best + the year it happened
@@ -95,6 +96,10 @@ export interface HrHighlight {
   written?: boolean; // owner-written "beyond the numbers" card
 }
 
+/** Printed for anyone who buys, unless something else is written for them. */
+export const BUYING_THANKS =
+  "Buying is one of the most strategic jobs in the store, and it takes a ton of work that most people never see. We recognize the time and care you put into it, and we're grateful for it.";
+
 /** One employee's year-end record. */
 export interface HrYearEnd {
   id: string; // `${employeeId}_${year}`
@@ -104,7 +109,7 @@ export interface HrYearEnd {
   retirement: HrRetirement;
   selling?: HrSellingStat;
   stockRecognition?: string;
-  buyingCategories?: string[];
+  buyingCategories?: string[]; // no longer entered; kept for older records
   buyingRecognition?: string;
   highlights: HrHighlight[];
   goals: string[]; // read with readGoals

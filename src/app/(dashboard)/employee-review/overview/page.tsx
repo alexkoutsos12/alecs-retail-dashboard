@@ -29,6 +29,7 @@ import {
 } from "@/lib/hr/history";
 import { LEAVE_MESSAGE, useUnsavedWarning } from "@/lib/hr/useUnsavedWarning";
 import {
+  BUYING_THANKS,
   readGoals,
   type HrEmployee,
   type HrYearEnd,
@@ -47,7 +48,6 @@ interface Draft {
   retirement: HrRetirement;
   selling?: HrSellingStat; // read-only; from the Sales import
   stockRecognition: string;
-  buyingCategories: string; // comma-separated in the form
   buyingRecognition: string;
   highlights: HrHighlight[];
   goals: string[];
@@ -65,7 +65,6 @@ function blankDraft(): Draft {
     },
     retirement: { balance: 0, employerToDate: 0 },
     stockRecognition: "",
-    buyingCategories: "",
     buyingRecognition: "",
     highlights: [],
     goals: [],
@@ -210,7 +209,6 @@ export default function OverviewPage() {
           },
           selling: d.selling,
           stockRecognition: d.stockRecognition ?? "",
-          buyingCategories: (d.buyingCategories ?? []).join(", "),
           buyingRecognition: d.buyingRecognition ?? "",
           highlights: d.highlights ?? [],
           goals: readGoals(d.goals),
@@ -247,10 +245,6 @@ export default function OverviewPage() {
         comp: draft.comp,
         retirement: draft.retirement,
         stockRecognition: draft.stockRecognition.trim(),
-        buyingCategories: draft.buyingCategories
-          .split(",")
-          .map((s) => s.trim())
-          .filter(Boolean),
         buyingRecognition: draft.buyingRecognition.trim(),
         highlights: draft.highlights,
         goals: readGoals(draft.goals.map((g) => g.trim())),
@@ -545,8 +539,8 @@ export default function OverviewPage() {
           {/* STOCK */}
           <Section title="Stock">
             <TextArea
-              label="Recognition"
-              placeholder="What they contribute on stock — receiving, discount resets, keeping the back tight…"
+              label=""
+              placeholder="One line on how they help with stock: receiving, putting away, moving shoes to discount"
               value={draft.stockRecognition}
               onChange={(v) =>
                 setDraft((d) => ({ ...d, stockRecognition: v }))
@@ -557,30 +551,14 @@ export default function OverviewPage() {
           {/* BUYING — only if they buy */}
           {doesBuying && (
             <Section title="Buying">
-              <Field label="Categories owned">
-                <input
-                  type="text"
-                  value={draft.buyingCategories}
-                  onChange={(e) =>
-                    setDraft((d) => ({
-                      ...d,
-                      buyingCategories: e.target.value,
-                    }))
-                  }
-                  placeholder="e.g. Women's Hoka, Men's Hoka"
-                  className={INPUT}
-                />
-              </Field>
-              <div className="mt-4">
-                <TextArea
-                  label="Recognition"
-                  placeholder="How their buy performed — the right shoes, in stock when customers come looking…"
-                  value={draft.buyingRecognition}
-                  onChange={(v) =>
-                    setDraft((d) => ({ ...d, buyingRecognition: v }))
-                  }
-                />
-              </div>
+              <TextArea
+                label="Everyone who buys gets this thank-you. Type only if you want to say something different to them."
+                placeholder={BUYING_THANKS}
+                value={draft.buyingRecognition}
+                onChange={(v) =>
+                  setDraft((d) => ({ ...d, buyingRecognition: v }))
+                }
+              />
             </Section>
           )}
 
@@ -609,8 +587,8 @@ export default function OverviewPage() {
             )}
             {draft.highlights.length === 0 ? (
               <p className="font-body text-sm text-brand-text/40">
-                None yet. Add the suggested ones above, or write your own — like
-                a &ldquo;beyond the numbers&rdquo; card for what the stats miss.
+                None yet. Add the suggested ones above, or write your own when
+                something really stands out.
               </p>
             ) : (
               <div className="space-y-3">
@@ -693,7 +671,7 @@ export default function OverviewPage() {
                     value={g}
                     onChange={(e) => setGoal(i, e.target.value)}
                     rows={2}
-                    placeholder="What you want from them next year"
+                    placeholder="What you want from them next year. Leave blank if there's nothing to ask."
                     aria-label={`Goal ${i + 1}`}
                     className={`${INPUT} resize-y`}
                   />
@@ -713,7 +691,7 @@ export default function OverviewPage() {
           <Section title="A note from John and Alex">
             <TextArea
               label=""
-              placeholder="Two or three sentences. The sheet signs it from John and Alex."
+              placeholder="What you appreciated about them this year. Save anything you want from them for Looking ahead."
               rows={4}
               value={draft.note}
               onChange={(v) => setDraft((d) => ({ ...d, note: v }))}

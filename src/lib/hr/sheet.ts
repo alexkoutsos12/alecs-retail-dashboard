@@ -6,7 +6,12 @@ import {
   type YearRecords,
   type YearValue,
 } from "./history";
-import { readGoals, type HrEmployee, type HrYearEnd } from "./types";
+import {
+  BUYING_THANKS,
+  readGoals,
+  type HrEmployee,
+  type HrYearEnd,
+} from "./types";
 
 /**
  * Everything the printed sheet shows, worked out ahead of time. Finalizing a
@@ -193,8 +198,9 @@ export function buildSheet(
           retirement: r.retirement,
           selling: r.selling,
           stockRecognition: r.stockRecognition,
-          buyingCategories: r.buyingCategories,
-          buyingRecognition: r.buyingRecognition,
+          buyingRecognition: emp.activities?.includes("buying")
+            ? r.buyingRecognition || BUYING_THANKS
+            : undefined,
           highlights: r.highlights ?? [],
           goals: readGoals(r.goals),
           note: r.note ?? "",
