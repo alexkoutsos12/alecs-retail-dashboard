@@ -71,8 +71,8 @@ export default function Sheet({ sheet }: { sheet: SheetData }) {
           </span>
           {tenure != null && tenure > 0 && (
             <span>
-              <b>{tenure}</b> {tenure === 1 ? "year" : "years"} with Alec&apos;s
-              Shoes
+              <b>{tenure}</b>{" "}
+              {tenure === 1 ? "year with" : "years with"} Alec&apos;s Shoes
             </span>
           )}
           {units.firstYear && <span className="chip">First year</span>}
@@ -184,7 +184,7 @@ export default function Sheet({ sheet }: { sheet: SheetData }) {
                 unit={`pairs sold in ${year}`}
                 m={units}
                 rungs={rungs}
-                gauge={!outlet}
+                captions={!outlet}
               />
               {outlet && (
                 <MetricBlock
@@ -199,7 +199,7 @@ export default function Sheet({ sheet }: { sheet: SheetData }) {
                 unit={`tickets rung in ${year}`}
                 m={cashiering}
                 rungs={rungs}
-                gauge={!outlet}
+                captions={!outlet}
               />
             </div>
             {(!outlet && (sell.outletItems ?? 0) > 0) ||
@@ -314,13 +314,13 @@ function MetricBlock({
   unit,
   m,
   rungs,
-  gauge = false,
+  captions = false,
 }: {
   title: string;
   unit: string;
   m: MetricView;
   rungs: string[];
-  gauge?: boolean;
+  captions?: boolean;
 }) {
   // The year row already shows the change, unless last year is missing.
   const delta = m.years.at(-1)?.pct === undefined ? m.delta : null;
@@ -330,7 +330,7 @@ function MetricBlock({
         <h3>{title}</h3>
         {m.tier ? (
           <TierBadge tier={m.tier} />
-        ) : gauge && m.firstYear ? (
+        ) : captions && m.firstYear ? (
           <span className="tier first">First year</span>
         ) : null}
       </div>
@@ -364,8 +364,12 @@ function MetricBlock({
           {m.isBest && <span className="star">★ Your personal best</span>}
         </div>
       )}
-      {gauge && m.tier && m.dotPct != null && (
-        <Gauge rating={{ tier: m.tier, dotPct: m.dotPct }} rungs={rungs} />
+      {m.tier && m.dotPct != null && (
+        <Gauge
+          rating={{ tier: m.tier, dotPct: m.dotPct }}
+          rungs={rungs}
+          captions={captions}
+        />
       )}
     </div>
   );
@@ -377,13 +381,23 @@ function TierBadge({ tier }: { tier: string }) {
   );
 }
 
-function Gauge({ rating, rungs }: { rating: Rating; rungs: string[] }) {
+function Gauge({
+  rating,
+  rungs,
+  captions = true,
+}: {
+  rating: Rating;
+  rungs: string[];
+  captions?: boolean;
+}) {
   return (
     <div className="gauge-wrap">
-      <div className="gauge-cap">
-        <span>Full-time team</span>
-        <span>Where you land</span>
-      </div>
+      {captions && (
+        <div className="gauge-cap">
+          <span>Full-time team</span>
+          <span>Where you land</span>
+        </div>
+      )}
       <div className="gauge">
         <span className="tick" style={{ left: "25%" }} />
         <span className="tick" style={{ left: "50%" }} />
@@ -463,6 +477,9 @@ export function SheetStyles() {
     .hr-sheet .perf{display:grid;grid-template-columns:1fr 1fr;gap:18px;}
     .hr-sheet .perf.three{grid-template-columns:repeat(3,1fr);gap:14px;}
     .hr-sheet .perf.three .metric{padding:16px 15px;}
+    .hr-sheet .perf.three .metric{display:flex;flex-direction:column;}
+    .hr-sheet .perf.three .gauge-wrap{margin-top:auto;padding-top:16px;}
+    .hr-sheet .perf.three .rungs span{font-size:9.5px;letter-spacing:-.01em;}
     .hr-sheet .perf.three h3{white-space:nowrap;}
     .hr-sheet .perf.three .years{gap:6px;justify-content:space-between;}
     .hr-sheet .perf.three .years b{font-size:14px;}
@@ -539,6 +556,7 @@ export function SheetStyles() {
       .hr-sheet .sec{padding-top:18px;}
       .hr-sheet .brow{padding:7px 2px;}
       .hr-sheet .rungs span,.hr-sheet .gauge-cap,.hr-sheet .years i,.hr-sheet .years div{font-size:11.5px;}
+      .hr-sheet .perf.three .rungs span{font-size:10px;}
       .hr-sheet .sec,.hr-sheet .note,.hr-sheet .metric{break-inside:avoid;}
       .hr-sheet .eyebrow{break-after:avoid;}
       .hr-sheets .hr-sheet + .hr-sheet{margin-top:0;break-before:page;}
