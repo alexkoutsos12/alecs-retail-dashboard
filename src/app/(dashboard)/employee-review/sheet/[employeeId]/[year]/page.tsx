@@ -377,7 +377,7 @@ export default function SheetPage() {
               <div className="eyebrow">Selling</div>
               <div className="perf">
                 <MetricBlock
-                  title="Units sold"
+                  title="Pairs sold"
                   unit={`pairs sold in ${year}`}
                   m={units}
                 />
@@ -392,14 +392,14 @@ export default function SheetPage() {
                   {(sell.outletItems ?? 0) > 0 && (
                     <div className="qstat">
                       <b>{(sell.outletItems ?? 0).toLocaleString()}</b>
-                      <span>outlet items moved — pitching in across the store</span>
+                      <span>outlet pairs sold — pitching in across the store</span>
                     </div>
                   )}
                   {sell.returnsPct != null && (
                     <div className="qstat">
                       <b>{sell.returnsPct.toFixed(1)}%</b>
                       <span>
-                        returns on your sales
+                        returns and exchanges, as a share of pairs sold
                         {storeAvgReturns != null
                           ? ` · store average ${storeAvgReturns.toFixed(1)}%`
                           : ""}

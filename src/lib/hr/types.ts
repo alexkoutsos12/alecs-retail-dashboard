@@ -60,7 +60,7 @@ export interface HrSellingStat {
   returnsPct: number; // returns as a share of their sales
   outletItems?: number; // $1 "perked" outlet items moved — a store-first contribution
   // Auto-derived highlights from the same import.
-  biggestSale?: number; // largest single ticket total
+  biggestSale?: number; // their own net shoe dollars on one ticket
   biggestSaleDate?: string; // YYYY-MM-DD
   standoutMonth?: string; // e.g. "November"
   standoutMonthUnits?: number;

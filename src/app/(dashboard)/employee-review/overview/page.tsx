@@ -15,6 +15,7 @@ import {
   serverTimestamp,
 } from "firebase/firestore";
 import { isHrOwner } from "@/lib/hr/access";
+import { suggestedHighlights } from "@/lib/hr/journal";
 import {
   HR_GOAL_TYPES,
   type HrEmployee,
@@ -67,17 +68,6 @@ function blankDraft(): Draft {
 
 function money(n: number) {
   return `$${(n || 0).toLocaleString("en-US")}`;
-}
-
-const MONTHS_SHORT = [
-  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-];
-function fmtDate(d?: string) {
-  if (!d) return "";
-  const [y, m, day] = d.split("-");
-  if (!y || !m || !day) return d;
-  return `${MONTHS_SHORT[Number(m) - 1]} ${Number(day)}, ${y}`;
 }
 
 export default function OverviewPage() {
@@ -219,23 +209,7 @@ export default function OverviewPage() {
 
   // Highlights auto-suggested from the imported sales data — the owner chooses
   // which to add, and can edit them afterward like any highlight.
-  const suggestions: HrHighlight[] = [];
-  if (draft.selling?.biggestSale) {
-    suggestions.push({
-      cap: "Biggest single sale",
-      value: money(draft.selling.biggestSale),
-      detail: fmtDate(draft.selling.biggestSaleDate),
-    });
-  }
-  if (draft.selling?.standoutMonth) {
-    suggestions.push({
-      cap: "Standout month",
-      value: draft.selling.standoutMonth,
-      detail: draft.selling.standoutMonthUnits
-        ? `${draft.selling.standoutMonthUnits.toLocaleString()} pairs — your strongest month`
-        : "",
-    });
-  }
+  const suggestions = suggestedHighlights(draft.selling);
   const existingHl = new Set(draft.highlights.map((h) => `${h.cap}|${h.value}`));
   const openSuggestions = suggestions.filter(
     (s) => !existingHl.has(`${s.cap}|${s.value}`)
@@ -435,7 +409,7 @@ export default function OverviewPage() {
             {draft.selling ? (
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 font-body text-sm">
                 <ReadStat
-                  label="Units sold"
+                  label="Pairs sold"
                   value={draft.selling.unitsSold?.toLocaleString() ?? "—"}
                 />
                 <ReadStat
@@ -449,7 +423,7 @@ export default function OverviewPage() {
                   value={draft.selling.outletItems?.toLocaleString() ?? "—"}
                 />
                 <ReadStat
-                  label="Returns"
+                  label="Returns & exchanges"
                   value={
                     draft.selling.returnsPct != null
                       ? `${draft.selling.returnsPct.toFixed(1)}%`
