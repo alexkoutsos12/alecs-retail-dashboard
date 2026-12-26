@@ -72,17 +72,6 @@ export interface HrSellingStat {
   cashieringBestYear?: number;
 }
 
-/** Starting points in the editor; each can be edited once added. */
-export const HR_GOAL_IDEAS = [
-  "Jump in wherever the store needs you, not just your usual section",
-  "Take a newer person under your wing",
-  "Take on more stock work, including moving shoes to discount",
-  "Become the person we all go to for a brand or a tough fitting",
-  "Keep doing exactly what you're doing",
-];
-
-export const HR_MAX_GOALS = 2;
-
 /** Goals used to be saved as { type, title, detail }; now they are plain text. */
 export function readGoals(saved: unknown): string[] {
   if (!Array.isArray(saved)) return [];

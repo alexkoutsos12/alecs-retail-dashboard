@@ -641,8 +641,8 @@ function SheetStyles() {
     .hr-sheet .hbig{font-family:"Fraunces",serif;font-size:21px;color:#1f3b2e;font-weight:600;margin:7px 0 4px;line-height:1.05;}
     .hr-sheet .hd{font-size:12px;color:#6c6f63;}
     .hr-sheet .hl.written .hd{font-size:13px;color:#232419;}
-    .hr-sheet .goals{display:flex;gap:14px;}
-    .hr-sheet .goal{flex:1;background:#1f3b2e;color:#fbf7ec;border-radius:12px;padding:16px 20px;font-family:"Fraunces",serif;font-weight:600;font-size:18px;line-height:1.3;}
+    .hr-sheet .goals{display:flex;flex-wrap:wrap;gap:14px;}
+    .hr-sheet .goal{flex:1 1 40%;break-inside:avoid;background:#1f3b2e;color:#fbf7ec;border-radius:12px;padding:16px 20px;font-family:"Fraunces",serif;font-weight:600;font-size:18px;line-height:1.3;}
     .hr-sheet .note{margin-top:24px;background:#f0ebdd;border-left:3px solid #9c7b43;border-radius:0 10px 10px 0;padding:18px 22px;}
     .hr-sheet .note p{margin:0;font-family:"Fraunces",serif;font-size:16px;line-height:1.55;color:#232419;}
     .hr-sheet .sign{margin-top:10px;font-size:13px;color:#6c6f63;}

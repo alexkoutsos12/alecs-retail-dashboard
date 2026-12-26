@@ -17,8 +17,6 @@ import {
 import { isHrOwner } from "@/lib/hr/access";
 import { suggestedHighlights } from "@/lib/hr/journal";
 import {
-  HR_GOAL_IDEAS,
-  HR_MAX_GOALS,
   readGoals,
   type HrEmployee,
   type HrYearEnd,
@@ -207,8 +205,8 @@ export default function OverviewPage() {
     (draft.comp.profitSharing || 0) +
     (draft.comp.ptoPayout || 0);
 
-  const canAddGoal = draft.goals.length < HR_MAX_GOALS;
-  const goalIdeas = HR_GOAL_IDEAS.filter((g) => !draft.goals.includes(g));
+  // Always show one box to write in.
+  const goals = draft.goals.length > 0 ? draft.goals : [""];
 
   // Highlights auto-suggested from the imported sales data — the owner chooses
   // which to add, and can edit them afterward like any highlight.
@@ -249,13 +247,13 @@ export default function OverviewPage() {
   }
 
   // Goals
-  function addGoal(text = "") {
-    setDraft((d) => ({ ...d, goals: [...d.goals, text] }));
+  function addGoal() {
+    setDraft((d) => ({ ...d, goals: [...goals, ""] }));
   }
   function setGoal(i: number, text: string) {
     setDraft((d) => ({
       ...d,
-      goals: d.goals.map((g, j) => (j === i ? text : g)),
+      goals: goals.map((g, j) => (j === i ? text : g)),
     }));
   }
   function removeGoal(i: number) {
@@ -581,20 +579,16 @@ export default function OverviewPage() {
           {/* GOALS */}
           <Section
             title={`Looking ahead to ${year + 1}`}
-            action={
-              canAddGoal && (
-                <AddButton label="Write a goal" onClick={() => addGoal()} />
-              )
-            }
+            action={<AddButton label="Add another" onClick={addGoal} />}
           >
             <div className="space-y-3">
-              {draft.goals.map((g, i) => (
+              {goals.map((g, i) => (
                 <div key={i} className="flex items-start gap-3">
                   <textarea
                     value={g}
                     onChange={(e) => setGoal(i, e.target.value)}
                     rows={2}
-                    placeholder="What you want from them next year, in your own words"
+                    placeholder="What you want from them next year"
                     aria-label={`Goal ${i + 1}`}
                     className={`${INPUT} resize-y`}
                   />
@@ -607,25 +601,6 @@ export default function OverviewPage() {
                   </button>
                 </div>
               ))}
-              {canAddGoal && goalIdeas.length > 0 && (
-                <div>
-                  <p className="font-body text-xs text-brand-text/50 mb-2">
-                    Start from one of these and edit it, or write your own. Up
-                    to {HR_MAX_GOALS}.
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {goalIdeas.map((idea) => (
-                      <button
-                        key={idea}
-                        onClick={() => addGoal(idea)}
-                        className="font-body text-xs text-left border border-brand-cream-dark rounded-full px-3 py-1 bg-white hover:bg-brand-cream transition-colors"
-                      >
-                        + {idea}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
             </div>
           </Section>
 
