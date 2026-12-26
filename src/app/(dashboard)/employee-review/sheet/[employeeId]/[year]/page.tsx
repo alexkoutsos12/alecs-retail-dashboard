@@ -14,8 +14,8 @@ import {
   doc,
 } from "firebase/firestore";
 import { isHrOwner } from "@/lib/hr/access";
-import type { HrEmployee, HrYearEnd, HrGoalType } from "@/lib/hr/types";
-import { HR_GOAL_TYPES } from "@/lib/hr/types";
+import type { HrEmployee, HrYearEnd } from "@/lib/hr/types";
+import { readGoals } from "@/lib/hr/types";
 import { Printer, ArrowLeft } from "lucide-react";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -242,8 +242,7 @@ export default function SheetPage() {
 
   const doesBuying = emp.activities?.includes("buying");
   const doesStock = emp.activities?.includes("stock");
-  const goalLabel = (t: HrGoalType) =>
-    HR_GOAL_TYPES.find((g) => g.id === t)?.label ?? t;
+  const goals = readGoals(record?.goals);
 
   return (
     <div className="hr-sheet-wrap">
@@ -459,15 +458,13 @@ export default function SheetPage() {
           )}
 
           {/* GOALS */}
-          {(record?.goals?.length ?? 0) > 0 && (
+          {goals.length > 0 && (
             <section className="sec">
               <div className="eyebrow">Looking ahead — {year + 1}</div>
               <div className="goals">
-                {record!.goals.map((g, i) => (
+                {goals.map((g, i) => (
                   <div className="goal" key={i}>
-                    <span className="gtype">{goalLabel(g.type)}</span>
-                    <div className="gtitle">{g.title}</div>
-                    {g.detail && <div className="gdesc">{g.detail}</div>}
+                    {g}
                   </div>
                 ))}
               </div>
@@ -644,20 +641,19 @@ function SheetStyles() {
     .hr-sheet .hbig{font-family:"Fraunces",serif;font-size:21px;color:#1f3b2e;font-weight:600;margin:7px 0 4px;line-height:1.05;}
     .hr-sheet .hd{font-size:12px;color:#6c6f63;}
     .hr-sheet .hl.written .hd{font-size:13px;color:#232419;}
-    .hr-sheet .goals{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
-    .hr-sheet .goal{background:#1f3b2e;color:#f1ece0;border-radius:12px;padding:15px 18px;}
-    .hr-sheet .gtype{display:inline-block;font-size:10px;letter-spacing:.12em;text-transform:uppercase;font-weight:700;padding:4px 9px;border-radius:999px;margin-bottom:9px;background:rgba(199,165,105,.25);color:#ecd9ad;border:1px solid rgba(199,165,105,.45);}
-    .hr-sheet .gtitle{font-family:"Fraunces",serif;font-weight:600;font-size:20px;color:#fbf7ec;line-height:1.1;}
-    .hr-sheet .gdesc{font-size:12.5px;color:#cfd8cd;margin-top:6px;}
+    .hr-sheet .goals{display:flex;gap:14px;}
+    .hr-sheet .goal{flex:1;background:#1f3b2e;color:#fbf7ec;border-radius:12px;padding:16px 20px;font-family:"Fraunces",serif;font-weight:600;font-size:18px;line-height:1.3;}
     .hr-sheet .note{margin-top:24px;background:#f0ebdd;border-left:3px solid #9c7b43;border-radius:0 10px 10px 0;padding:18px 22px;}
     .hr-sheet .note p{margin:0;font-family:"Fraunces",serif;font-size:16px;line-height:1.55;color:#232419;}
     .hr-sheet .sign{margin-top:10px;font-size:13px;color:#6c6f63;}
     .hr-sheet .sign b{color:#232419;font-weight:600;}
     .hr-sheet .foot{margin-top:22px;padding-top:14px;border-top:1px solid #e5ddcc;display:flex;justify-content:space-between;font-size:11px;color:#6c6f63;}
     @media (max-width:620px){
-      .hr-sheet .comp,.hr-sheet .perf,.hr-sheet .hls,.hr-sheet .goals{grid-template-columns:1fr;}
+      .hr-sheet .comp,.hr-sheet .perf,.hr-sheet .hls{grid-template-columns:1fr;}
+      .hr-sheet .goals{flex-direction:column;}
       .hr-sheet .pad{padding:24px;}.hr-sheet .mast{padding:20px 24px;}.hr-sheet .mast h1{font-size:30px;}
     }
+    .hr-sheet,.hr-sheet *{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
     @media print{
       .hr-sheet{box-shadow:none;max-width:none;border:none;border-radius:0;}
       .hr-sheet .sec,.hr-sheet .note{break-inside:avoid;}

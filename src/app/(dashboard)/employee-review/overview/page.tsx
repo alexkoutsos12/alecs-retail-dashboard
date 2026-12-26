@@ -17,15 +17,15 @@ import {
 import { isHrOwner } from "@/lib/hr/access";
 import { suggestedHighlights } from "@/lib/hr/journal";
 import {
-  HR_GOAL_TYPES,
+  HR_GOAL_IDEAS,
+  HR_MAX_GOALS,
+  readGoals,
   type HrEmployee,
   type HrYearEnd,
   type HrComp,
   type HrRetirement,
   type HrSellingStat,
-  type HrGoal,
   type HrHighlight,
-  type HrGoalType,
 } from "@/lib/hr/types";
 import { Plus, Trash2, Check } from "lucide-react";
 
@@ -43,7 +43,7 @@ interface Draft {
   buyingCategories: string; // comma-separated in the form
   buyingRecognition: string;
   highlights: HrHighlight[];
-  goals: HrGoal[];
+  goals: string[];
   note: string;
 }
 
@@ -145,7 +145,7 @@ export default function OverviewPage() {
           buyingCategories: (d.buyingCategories ?? []).join(", "),
           buyingRecognition: d.buyingRecognition ?? "",
           highlights: d.highlights ?? [],
-          goals: d.goals ?? [],
+          goals: readGoals(d.goals),
           note: d.note ?? "",
         });
         setRecordExists(true);
@@ -182,7 +182,7 @@ export default function OverviewPage() {
           .filter(Boolean),
         buyingRecognition: draft.buyingRecognition.trim(),
         highlights: draft.highlights,
-        goals: draft.goals,
+        goals: readGoals(draft.goals.map((g) => g.trim())),
         note: draft.note.trim(),
         updatedAt: serverTimestamp(),
       };
@@ -206,6 +206,9 @@ export default function OverviewPage() {
     (draft.comp.retirement || 0) +
     (draft.comp.profitSharing || 0) +
     (draft.comp.ptoPayout || 0);
+
+  const canAddGoal = draft.goals.length < HR_MAX_GOALS;
+  const goalIdeas = HR_GOAL_IDEAS.filter((g) => !draft.goals.includes(g));
 
   // Highlights auto-suggested from the imported sales data — the owner chooses
   // which to add, and can edit them afterward like any highlight.
@@ -246,16 +249,13 @@ export default function OverviewPage() {
   }
 
   // Goals
-  function addGoal() {
-    setDraft((d) => ({
-      ...d,
-      goals: [...d.goals, { type: "grow", title: "", detail: "" }],
-    }));
+  function addGoal(text = "") {
+    setDraft((d) => ({ ...d, goals: [...d.goals, text] }));
   }
-  function setGoal(i: number, patch: Partial<HrGoal>) {
+  function setGoal(i: number, text: string) {
     setDraft((d) => ({
       ...d,
-      goals: d.goals.map((g, j) => (j === i ? { ...g, ...patch } : g)),
+      goals: d.goals.map((g, j) => (j === i ? text : g)),
     }));
   }
   function removeGoal(i: number) {
@@ -580,92 +580,53 @@ export default function OverviewPage() {
 
           {/* GOALS */}
           <Section
-            title="Looking ahead — goals"
-            action={<AddButton label="Add goal" onClick={addGoal} />}
+            title={`Looking ahead to ${year + 1}`}
+            action={
+              canAddGoal && (
+                <AddButton label="Write a goal" onClick={() => addGoal()} />
+              )
+            }
           >
-            {draft.goals.length === 0 ? (
-              <div className="font-body text-sm text-brand-text/50">
-                <p className="mb-2">
-                  Pick a goal type, then write the specifics. The type sets the
-                  tone — so a capacity player gets &ldquo;Sustain,&rdquo; not
-                  &ldquo;sell more&rdquo;:
-                </p>
-                <ul className="space-y-1">
-                  {HR_GOAL_TYPES.map((t) => (
-                    <li key={t.id}>
-                      <span className="font-semibold text-brand-text/70">
-                        {t.label}
-                      </span>{" "}
-                      — {t.desc}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {draft.goals.map((g, i) => (
-                  <div
-                    key={i}
-                    className="border border-brand-cream-dark rounded-lg p-3"
+            <div className="space-y-3">
+              {draft.goals.map((g, i) => (
+                <div key={i} className="flex items-start gap-3">
+                  <textarea
+                    value={g}
+                    onChange={(e) => setGoal(i, e.target.value)}
+                    rows={2}
+                    placeholder="What you want from them next year, in your own words"
+                    aria-label={`Goal ${i + 1}`}
+                    className={`${INPUT} resize-y`}
+                  />
+                  <button
+                    onClick={() => removeGoal(i)}
+                    className="text-brand-text/40 hover:text-red-600 mt-2"
+                    aria-label={`Remove goal ${i + 1}`}
                   >
-                    <div className="grid grid-cols-[140px_1fr] gap-3">
-                      <Field label="Type">
-                        <select
-                          value={g.type}
-                          onChange={(e) =>
-                            setGoal(i, {
-                              type: e.target.value as HrGoalType,
-                            })
-                          }
-                          className={INPUT}
-                        >
-                          {HR_GOAL_TYPES.map((t) => (
-                            <option key={t.id} value={t.id}>
-                              {t.label}
-                            </option>
-                          ))}
-                        </select>
-                      </Field>
-                      <Field label="Goal">
-                        <input
-                          type="text"
-                          value={g.title}
-                          onChange={(e) =>
-                            setGoal(i, { title: e.target.value })
-                          }
-                          placeholder="e.g. 3,400 units sold"
-                          className={INPUT}
-                        />
-                      </Field>
-                    </div>
-                    <p className="font-body text-xs text-brand-text/50 mt-1.5">
-                      {HR_GOAL_TYPES.find((t) => t.id === g.type)?.desc}
-                    </p>
-                    <div className="flex items-end gap-3 mt-3">
-                      <div className="flex-1">
-                        <Field label="Detail">
-                          <input
-                            type="text"
-                            value={g.detail}
-                            onChange={(e) =>
-                              setGoal(i, { detail: e.target.value })
-                            }
-                            className={INPUT}
-                          />
-                        </Field>
-                      </div>
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              ))}
+              {canAddGoal && goalIdeas.length > 0 && (
+                <div>
+                  <p className="font-body text-xs text-brand-text/50 mb-2">
+                    Start from one of these and edit it, or write your own. Up
+                    to {HR_MAX_GOALS}.
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {goalIdeas.map((idea) => (
                       <button
-                        onClick={() => removeGoal(i)}
-                        className="text-brand-text/40 hover:text-red-600 mb-1.5"
-                        aria-label="Remove goal"
+                        key={idea}
+                        onClick={() => addGoal(idea)}
+                        className="font-body text-xs text-left border border-brand-cream-dark rounded-full px-3 py-1 bg-white hover:bg-brand-cream transition-colors"
                       >
-                        <Trash2 className="w-4 h-4" />
+                        + {idea}
                       </button>
-                    </div>
+                    ))}
                   </div>
-                ))}
-              </div>
-            )}
+                </div>
+              )}
+            </div>
           </Section>
 
           {/* NOTE */}

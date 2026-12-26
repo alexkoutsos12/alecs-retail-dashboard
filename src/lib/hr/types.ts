@@ -72,51 +72,27 @@ export interface HrSellingStat {
   cashieringBestYear?: number;
 }
 
-export type HrGoalType =
-  | "grow"
-  | "sustain"
-  | "develop"
-  | "master"
-  | "own"
-  | "steady";
-
-export const HR_GOAL_TYPES: { id: HrGoalType; label: string; desc: string }[] = [
-  {
-    id: "grow",
-    label: "Grow",
-    desc: "Raise a number — push a metric higher. For people with room to grow.",
-  },
-  {
-    id: "sustain",
-    label: "Sustain",
-    desc: "Hold an elite level. For a top performer at capacity — keep up your pace, not do more.",
-  },
-  {
-    id: "develop",
-    label: "Develop others",
-    desc: "Mentor and coach teammates; share what works. Turns a strong performer into a force multiplier.",
-  },
-  {
-    id: "master",
-    label: "Master",
-    desc: "Deepen expertise — a new brand, specialty or medical fittings, deeper product knowledge.",
-  },
-  {
-    id: "own",
-    label: "Own",
-    desc: "Take the lead on a section, a brand, or the floor during a key season — more ownership.",
-  },
-  {
-    id: "steady",
-    label: "Steady",
-    desc: "Consistency — keep returns low and stay strong through the slow months. Reliability over peaks.",
-  },
+/** Starting points in the editor; each can be edited once added. */
+export const HR_GOAL_IDEAS = [
+  "Jump in wherever the store needs you, not just your usual section",
+  "Take a newer person under your wing",
+  "Take on more stock work, including moving shoes to discount",
+  "Become the person we all go to for a brand or a tough fitting",
+  "Keep doing exactly what you're doing",
 ];
 
-export interface HrGoal {
-  type: HrGoalType;
-  title: string;
-  detail: string;
+export const HR_MAX_GOALS = 2;
+
+/** Goals used to be saved as { type, title, detail }; now they are plain text. */
+export function readGoals(saved: unknown): string[] {
+  if (!Array.isArray(saved)) return [];
+  return saved
+    .map((g) =>
+      typeof g === "string"
+        ? g
+        : [g?.title, g?.detail].filter(Boolean).join(". ")
+    )
+    .filter((g) => g.trim() !== "");
 }
 
 export interface HrHighlight {
@@ -138,7 +114,7 @@ export interface HrYearEnd {
   buyingCategories?: string[];
   buyingRecognition?: string;
   highlights: HrHighlight[];
-  goals: HrGoal[];
+  goals: string[]; // read with readGoals
   note: string;
   updatedAt?: unknown;
 }
