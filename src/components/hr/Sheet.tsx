@@ -267,10 +267,10 @@ export default function Sheet({ sheet }: { sheet: SheetData }) {
                 const words = h.written && !h.detail;
                 const [first, ...rest] = h.value.split("\n");
                 return (
-                  <div className={`hl${h.written ? " written" : ""}`} key={i}>
+                  <div className="hl" key={i}>
                     <div className="cap">{h.cap || "Highlight"}</div>
                     {words ? (
-                      <div className="hd">{h.value}</div>
+                      <div className="hwords">{h.value}</div>
                     ) : (
                       <>
                         <div className="hbig">{first}</div>
@@ -544,12 +544,10 @@ export function SheetStyles() {
     .hr-sheet .recog div{margin-top:5px;}
     .hr-sheet .hls{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;}
     .hr-sheet .hl{background:#fff;border:1px solid #e5ddcc;border-radius:12px;padding:15px;}
-    .hr-sheet .hl.written{background:#fbf8ef;border-color:#ece2c8;}
     .hr-sheet .hl .cap{color:#9c7b43;}
     .hr-sheet .hbig{font-family:"Fraunces",serif;font-size:21px;color:#1f3b2e;font-weight:600;margin:7px 0 4px;line-height:1.05;}
     .hr-sheet .hd{font-size:12px;color:#6c6f63;}
-    .hr-sheet .hl.written .hd{font-size:13px;line-height:1.5;color:#232419;white-space:pre-line;}
-    .hr-sheet .hl.written .cap + .hd{margin-top:7px;}
+    .hr-sheet .hwords{font-family:"Fraunces",serif;font-size:16px;color:#1f3b2e;font-weight:600;margin-top:7px;line-height:1.35;white-space:pre-line;}
     .hr-sheet .goals{display:flex;flex-wrap:wrap;gap:14px;}
     .hr-sheet .goal{flex:1 1 40%;break-inside:avoid;background:#1f3b2e;color:#fbf7ec;border-radius:12px;padding:16px 20px;font-family:"Fraunces",serif;font-weight:600;font-size:18px;line-height:1.3;}
     .hr-sheet .note{margin-top:24px;background:#f0ebdd;border-left:3px solid #9c7b43;border-radius:0 10px 10px 0;padding:18px 22px;}
