@@ -17,6 +17,7 @@ import { isHrOwner } from "@/lib/hr/access";
 import { onTeam } from "@/lib/hr/history";
 import type { SheetData } from "@/lib/hr/sheet";
 import type { HrEmployee, HrYearEnd } from "@/lib/hr/types";
+import PrintSteps from "@/components/hr/PrintSteps";
 import Sheet, { SheetStyles } from "@/components/hr/Sheet";
 
 /** Every finalized sheet for a year, each person starting on a new page. */
@@ -113,15 +114,6 @@ export default function PrintAllPage() {
                     .map((s) => s.sheet.emp.name)
                     .join(", ")}.`}
             </p>
-            {sheets.length > 1 && (
-              <p>
-                Each person starts on a new page.{" "}
-                <span className="text-amber-700">
-                  Print one-sided. Double-sided can put one person&apos;s pay on
-                  the back of someone else&apos;s sheet.
-                </span>
-              </p>
-            )}
             {missing.length > 0 && (
               <p>
                 Not finalized, so not included:{" "}
@@ -142,6 +134,8 @@ export default function PrintAllPage() {
           </div>
         )}
       </div>
+
+      {!!sheets?.length && <PrintSteps everyone />}
 
       <div className="hr-sheets">
         {sheets?.map((s) => (

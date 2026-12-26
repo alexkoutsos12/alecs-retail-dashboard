@@ -28,6 +28,7 @@ import {
   forStorage,
   type SheetData,
 } from "@/lib/hr/sheet";
+import PrintSteps from "@/components/hr/PrintSteps";
 import Sheet, { SheetStyles } from "@/components/hr/Sheet";
 import { Printer, ArrowLeft, Lock } from "lucide-react";
 
@@ -201,6 +202,8 @@ export default function SheetPage() {
           Print / Save as PDF
         </button>
       </div>
+
+      {record && <PrintSteps />}
 
       <Sheet sheet={sheet} />
 
