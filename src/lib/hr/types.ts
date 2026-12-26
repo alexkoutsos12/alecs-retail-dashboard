@@ -20,7 +20,6 @@ export const HR_ACTIVITIES: { id: HrActivity; label: string }[] = [
 export interface HrEmployee {
   id: string;
   name: string; // display name, e.g. "Jordan Bennett"
-  title: string; // job title, e.g. "Senior Associate"
   hireDate: string; // YYYY-MM-DD
   fullTime: boolean; // only full-timers enter the tier comparison cohort
   activities: HrActivity[]; // which activities this person does

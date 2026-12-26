@@ -26,10 +26,11 @@ const INPUT_CLASS =
 
 const BLANK: Omit<HrEmployee, "id"> = {
   name: "",
-  title: "",
   hireDate: "",
   fullTime: true,
-  activities: ["selling"],
+  // Everyone sells and everyone is expected to pitch in on stock, so both
+  // default on. Buying is selective, left off by default.
+  activities: ["selling", "stock"],
   salesNames: [],
   active: true,
 };
@@ -45,7 +46,6 @@ export default function RosterPage() {
   // Edit panel state
   const [editing, setEditing] = useState<HrEmployee | null>(null);
   const [draft, setDraft] = useState<Omit<HrEmployee, "id">>(BLANK);
-  const [salesNamesText, setSalesNamesText] = useState("");
   const [saving, setSaving] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
 
@@ -79,7 +79,6 @@ export default function RosterPage() {
   function openNew() {
     setEditing(null);
     setDraft(BLANK);
-    setSalesNamesText("");
     setPanelOpen(true);
   }
 
@@ -88,13 +87,11 @@ export default function RosterPage() {
     const { id: _id, ...rest } = emp;
     void _id;
     setDraft({ ...BLANK, ...rest });
-    setSalesNamesText((emp.salesNames ?? []).join(", "));
     setPanelOpen(true);
   }
 
   function closePanel() {
     setDraft(BLANK);
-    setSalesNamesText("");
     setEditing(null);
     setPanelOpen(false);
   }
@@ -117,17 +114,14 @@ export default function RosterPage() {
     setError(null);
     try {
       const id = editing?.id ?? doc(collection(db, "hrEmployees")).id;
-      const salesNames = salesNamesText
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean);
       await setDoc(
         doc(db, "hrEmployees", id),
         {
           ...draft,
           name: draft.name.trim(),
-          title: draft.title.trim(),
-          salesNames,
+          // salesNames carries over (populated later when matching the Sales
+          // Journal at import time); default [] for a new employee.
+          salesNames: draft.salesNames ?? [],
           updatedAt: serverTimestamp(),
           ...(editing ? {} : { createdAt: serverTimestamp() }),
         },
@@ -230,17 +224,6 @@ export default function RosterPage() {
                 className={INPUT_CLASS}
               />
             </Field>
-            <Field label="Job title">
-              <input
-                type="text"
-                value={draft.title}
-                onChange={(e) =>
-                  setDraft((d) => ({ ...d, title: e.target.value }))
-                }
-                placeholder="e.g. Senior Associate"
-                className={INPUT_CLASS}
-              />
-            </Field>
             <Field label="Hire date">
               <input
                 type="date"
@@ -248,15 +231,6 @@ export default function RosterPage() {
                 onChange={(e) =>
                   setDraft((d) => ({ ...d, hireDate: e.target.value }))
                 }
-                className={INPUT_CLASS}
-              />
-            </Field>
-            <Field label="Sales Journal name(s)">
-              <input
-                type="text"
-                value={salesNamesText}
-                onChange={(e) => setSalesNamesText(e.target.value)}
-                placeholder="Exact name(s), comma-separated"
                 className={INPUT_CLASS}
               />
             </Field>
@@ -342,7 +316,6 @@ export default function RosterPage() {
             <thead>
               <tr className="border-b border-brand-cream-dark text-left text-brand-text/50">
                 <th className="px-3 py-2 font-normal">Name</th>
-                <th className="px-3 py-2 font-normal">Title</th>
                 <th className="px-3 py-2 font-normal">Activities</th>
                 <th className="px-3 py-2 font-normal">FT</th>
                 <th className="px-3 py-2 font-normal">Active</th>
@@ -356,9 +329,6 @@ export default function RosterPage() {
                   className="border-b border-brand-cream last:border-0"
                 >
                   <td className="px-3 py-2.5 font-medium">{emp.name}</td>
-                  <td className="px-3 py-2.5 text-brand-text/70">
-                    {emp.title || "—"}
-                  </td>
                   <td className="px-3 py-2.5 text-brand-text/70">
                     {emp.activities.length
                       ? emp.activities.map(activityLabel).join(", ")
