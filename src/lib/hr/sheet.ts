@@ -51,6 +51,29 @@ export interface SheetData {
   rungs?: string[];
 }
 
+/** The halfway point: half the team is above it and half below. */
+export function median(values: number[]): number {
+  if (values.length === 0) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+/**
+ * Rate a number by its distance from the middle of the team, so nobody has to
+ * come last: 25% or more above is Top, at or above is Strong, up to 25% below
+ * is Solid, and further below is Contributing. The bar runs from 50% below to
+ * 50% above, which puts each rating over its own quarter.
+ */
+export function rate(value: number, middle: number) {
+  const position = value / middle - 0.5; // 0.5 is the middle of the team
+  const rung = Math.max(0, Math.min(3, Math.floor(position * 4)));
+  return {
+    tier: RUNGS[rung],
+    dotPct: Math.max(4, Math.min(96, position * 100)),
+  };
+}
+
 export function buildSheet(
   emp: HrEmployee,
   year: number,
@@ -77,14 +100,11 @@ export function buildSheet(
     let tier: string | null = null;
     let dotPct: number | null = null;
     const team = values(key);
-    if (inCohort(emp) && value !== null && team.length >= 2) {
-      // Standing on the team from 0 to 1; people who tie share a spot. The
-      // dot and the label both come from it, so they always agree.
-      const below = team.filter((v) => v < value).length;
-      const same = team.filter((v) => v === value).length;
-      const standing = (below + same / 2) / team.length;
-      tier = RUNGS[Math.min(3, Math.floor(standing * 4))];
-      dotPct = standing * 100;
+    const middle = median(team);
+    if (inCohort(emp) && value !== null && team.length >= 2 && middle > 0) {
+      const rating = rate(value, middle);
+      tier = rating.tier;
+      dotPct = rating.dotPct;
     }
 
     return {
