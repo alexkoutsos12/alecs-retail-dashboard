@@ -479,7 +479,7 @@ export default function SheetPage() {
             <div className="note">
               <p>{record.note}</p>
               <div className="sign">
-                — <b>Alec</b>, Owner, Alec&apos;s Shoes
+                — <b>John and Alex</b>
               </div>
             </div>
           )}

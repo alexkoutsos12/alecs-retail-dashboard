@@ -669,10 +669,10 @@ export default function OverviewPage() {
           </Section>
 
           {/* NOTE */}
-          <Section title="A note from the owner">
+          <Section title="A note from John and Alex">
             <TextArea
               label=""
-              placeholder="Two or three sentences, owner to employee."
+              placeholder="Two or three sentences. The sheet signs it from John and Alex."
               rows={4}
               value={draft.note}
               onChange={(v) => setDraft((d) => ({ ...d, note: v }))}
