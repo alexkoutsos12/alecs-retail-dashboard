@@ -8,6 +8,8 @@
 // from the RICS Sales Journal at import time and stored as aggregates (the raw
 // journal is never persisted here).
 
+import type { SheetData } from "./sheet";
+
 export type HrActivity = "selling" | "stock" | "buying";
 
 export const HR_ACTIVITIES: { id: HrActivity; label: string }[] = [
@@ -29,7 +31,8 @@ export interface HrEmployee {
    * employee. A person may have more than one spelling over the years.
    */
   salesNames: string[];
-  active: boolean;
+  active: boolean; // kept in step with lastDay
+  lastDay?: string; // YYYY-MM-DD; empty while they work here
   createdAt?: unknown;
   updatedAt?: unknown;
 }
@@ -106,5 +109,7 @@ export interface HrYearEnd {
   highlights: HrHighlight[];
   goals: string[]; // read with readGoals
   note: string;
+  /** Set once the sheet is handed out; the sheet then shows only this. */
+  final?: { at: string; sheet: SheetData };
   updatedAt?: unknown;
 }

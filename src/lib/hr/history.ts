@@ -63,3 +63,27 @@ export function comparisonNotes(
     return [];
   });
 }
+
+/**
+ * Whether someone gets a sheet for year `y`: hired by the end of it, and still
+ * here at the end of it. Leaving in 2027 keeps them in 2026 but not 2027.
+ */
+export function onTeam(emp: HrEmployee, y: number): boolean {
+  const yearEnd = `${y}-12-31`;
+  if (emp.hireDate && emp.hireDate > yearEnd) return false;
+  return emp.lastDay ? emp.lastDay >= yearEnd : emp.active;
+}
+
+/** The first year with sales history. */
+const FIRST_YEAR = 2024;
+
+/** Every year that can be opened, newest first. */
+export const reviewYears = (today = new Date()) =>
+  Array.from(
+    { length: today.getFullYear() - FIRST_YEAR + 1 },
+    (_, i) => today.getFullYear() - i
+  );
+
+/** Reviews for a year are finished early in the next one, through March. */
+export const defaultReviewYear = (today = new Date()) =>
+  today.getMonth() < 3 ? today.getFullYear() - 1 : today.getFullYear();

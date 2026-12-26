@@ -23,15 +23,19 @@ import {
   totalsByName,
   type PersonTotals,
 } from "@/lib/hr/journal";
-import { shortDate, stopsEarly } from "@/lib/hr/history";
+import {
+  defaultReviewYear,
+  onTeam,
+  reviewYears,
+  shortDate,
+  stopsEarly,
+} from "@/lib/hr/history";
 import type { HrEmployee, HrYearEnd } from "@/lib/hr/types";
 import { Upload, Check } from "lucide-react";
 
 const INPUT =
   "border border-brand-cream-dark rounded px-2.5 py-1.5 text-sm bg-white text-brand-text focus:outline-none focus:border-brand-green";
 
-const THIS_YEAR = new Date().getFullYear();
-const YEARS = [THIS_YEAR, THIS_YEAR - 1, THIS_YEAR - 2];
 /** "$1,064.5" and "$1,064.50" are the same highlight. */
 const sameValue = (a: string, b: string) => {
   const plain = (v: string) => v.replace(/[$,]/g, "").trim();
@@ -49,7 +53,7 @@ export default function ImportSalesPage() {
   const owner = isHrOwner(user?.uid);
 
   const [employees, setEmployees] = useState<HrEmployee[]>([]);
-  const [year, setYear] = useState(THIS_YEAR);
+  const [year, setYear] = useState(defaultReviewYear);
   const [parsing, setParsing] = useState(false);
   const [progress, setProgress] = useState(0);
   const [rows, setRows] = useState<NameRow[]>([]);
@@ -61,6 +65,7 @@ export default function ImportSalesPage() {
   const [error, setError] = useState<string | null>(null);
   const totalsRef = useRef<Map<string, PersonTotals>>(new Map());
   const fileYearsRef = useRef<string[]>([]);
+  const team = employees.filter((e) => onTeam(e, year));
 
   useEffect(() => {
     document.title = "Import Sales · Employee Review";
@@ -76,7 +81,6 @@ export default function ImportSalesPage() {
         setEmployees(
           snap.docs
             .map((d) => ({ id: d.id, ...d.data() } as HrEmployee))
-            .filter((e) => e.active)
         );
       } catch (err) {
         setError(err instanceof Error ? err.message : "Failed to load roster.");
@@ -159,7 +163,8 @@ export default function ImportSalesPage() {
     setSaving(true);
     try {
       let saved = 0;
-      for (const emp of employees) {
+      const locked: string[] = [];
+      for (const emp of team) {
         const mappedNames = rows
           .filter((r) => mapping[r.name] === emp.id)
           .map((r) => r.name);
@@ -176,6 +181,10 @@ export default function ImportSalesPage() {
         // refresh the ones that were left exactly as suggested.
         const ref = doc(db, "hrYearEnd", `${emp.id}_${year}`);
         const existing = (await getDoc(ref)).data() as HrYearEnd | undefined;
+        if (existing?.final) {
+          locked.push(emp.name);
+          continue;
+        }
         const before = suggestedHighlights(existing?.selling);
         const after = suggestedHighlights(selling);
         const highlights = existing?.highlights?.map((h) => {
@@ -210,7 +219,11 @@ export default function ImportSalesPage() {
       setStatus(
         `Saved ${year} selling metrics for ${saved} employee${
           saved === 1 ? "" : "s"
-        }.`
+        }.${
+          locked.length > 0
+            ? ` Finalized sheets were left alone: ${locked.join(", ")}.`
+            : ""
+        }`
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to save.");
@@ -236,7 +249,9 @@ export default function ImportSalesPage() {
     );
   }
 
-  const assignedCount = Object.values(mapping).filter(Boolean).length;
+  const assignedCount = Object.values(mapping).filter((id) =>
+    team.some((e) => e.id === id)
+  ).length;
 
   return (
     <div className="max-w-3xl">
@@ -267,7 +282,7 @@ export default function ImportSalesPage() {
             onChange={(e) => setYear(Number(e.target.value))}
             className={INPUT}
           >
-            {YEARS.map((y) => (
+            {reviewYears().map((y) => (
               <option key={y} value={y}>
                 {y}
               </option>
@@ -338,7 +353,11 @@ export default function ImportSalesPage() {
                     </td>
                     <td className="px-3 py-2">
                       <select
-                        value={mapping[r.name] ?? ""}
+                        value={
+                          team.some((e) => e.id === mapping[r.name])
+                            ? mapping[r.name]
+                            : ""
+                        }
                         onChange={(ev) =>
                           setMapping((m) => ({
                             ...m,
@@ -348,7 +367,7 @@ export default function ImportSalesPage() {
                         className={`${INPUT} w-full`}
                       >
                         <option value="">— ignore —</option>
-                        {employees.map((emp) => (
+                        {team.map((emp) => (
                           <option key={emp.id} value={emp.id}>
                             {emp.name}
                           </option>

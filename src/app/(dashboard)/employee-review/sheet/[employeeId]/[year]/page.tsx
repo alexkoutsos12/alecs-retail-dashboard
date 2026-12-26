@@ -12,33 +12,29 @@ import {
   query,
   where,
   doc,
+  updateDoc,
+  deleteField,
 } from "firebase/firestore";
 import { isHrOwner } from "@/lib/hr/access";
 import type { HrEmployee, HrYearEnd } from "@/lib/hr/types";
-import { readGoals } from "@/lib/hr/types";
 import {
   comparisonYears,
-  isFullYear as isFull,
-  yearValues,
+  shortDate,
+  stopsEarly,
+  type YearRecords,
 } from "@/lib/hr/history";
-import { Printer, ArrowLeft } from "lucide-react";
+import {
+  buildSheet,
+  forStorage,
+  RUNGS,
+  type MetricView,
+  type SheetData,
+} from "@/lib/hr/sheet";
+import { Printer, ArrowLeft, Lock } from "lucide-react";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 const money = (n: number) => `$${Math.round(n || 0).toLocaleString("en-US")}`;
-const RUNGS = ["Developing", "Solid", "Strong", "Top"] as const;
-type Rung = (typeof RUNGS)[number];
-
-interface MetricView {
-  value: number | null;
-  firstYear: boolean; // partial first year → no tier
-  tier: Rung | null;
-  dotPct: number | null;
-  delta: { pct: number; prevYear: number } | null;
-  isBest: boolean;
-  years: { year: number; value: number }[]; // full years, oldest first
-}
-
 export default function SheetPage() {
   const params = useParams<{ employeeId: string; year: string }>();
   const employeeId = params.employeeId;
@@ -48,15 +44,9 @@ export default function SheetPage() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [emp, setEmp] = useState<HrEmployee | null>(null);
-  const [record, setRecord] = useState<HrYearEnd | null>(null);
-  const [prior, setPrior] = useState<Record<number, HrYearEnd>>({});
-  const [cohortByMetric, setCohortByMetric] = useState<{
-    units: number[];
-    cashiering: number[];
-    returns: number[];
-  }>({ units: [], cashiering: [], returns: [] });
-  const [inCohort, setInCohort] = useState(false);
+  const [sheet, setSheet] = useState<SheetData | null>(null);
+  const [finalizedAt, setFinalizedAt] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     // Load the premium display fonts used by the mock.
@@ -75,47 +65,42 @@ export default function SheetPage() {
     setLoading(true);
     setError(null);
     try {
-      const rosterSnap = await getDocs(collection(db, "hrEmployees"));
+      // A finalized sheet is shown exactly as it was handed out.
+      const ownSnap = await getDoc(
+        doc(db, "hrYearEnd", `${employeeId}_${year}`)
+      );
+      const own = ownSnap.data() as HrYearEnd | undefined;
+      if (own?.final) {
+        setSheet(own.final.sheet);
+        setFinalizedAt(own.final.at);
+        return;
+      }
+      setFinalizedAt(null);
+
+      const [rosterSnap, yearSnap] = await Promise.all([
+        getDocs(collection(db, "hrEmployees")),
+        getDocs(query(collection(db, "hrYearEnd"), where("year", "==", year))),
+      ]);
       const roster = rosterSnap.docs.map(
         (d) => ({ id: d.id, ...d.data() } as HrEmployee)
       );
-      const me = roster.find((e) => e.id === employeeId) ?? null;
-      setEmp(me);
-      if (me) document.title = `${me.name} · ${year} Review`;
-
-      // All records for the year → cohort tier math.
-      const yearSnap = await getDocs(
-        query(collection(db, "hrYearEnd"), where("year", "==", year))
+      const me = roster.find((e) => e.id === employeeId);
+      if (!me) {
+        setSheet(null);
+        return;
+      }
+      const yearRecords = new Map(
+        yearSnap.docs.map((d) => {
+          const rec = d.data() as HrYearEnd;
+          return [rec.employeeId, rec] as const;
+        })
       );
-      const yearRecs = new Map<string, HrYearEnd>();
-      yearSnap.docs.forEach((d) => {
-        const data = d.data() as HrYearEnd;
-        yearRecs.set(data.employeeId, data);
-      });
-      setRecord(yearRecs.get(employeeId) ?? null);
-
-      // Prior-year records for this employee (trend / personal best).
-      const priorMap: Record<number, HrYearEnd> = {};
+      const ownRecords: YearRecords = { [year]: own };
       for (const y of comparisonYears(year).filter((y) => y !== year)) {
         const s = await getDoc(doc(db, "hrYearEnd", `${employeeId}_${y}`));
-        if (s.exists()) priorMap[y] = s.data() as HrYearEnd;
+        ownRecords[y] = s.data() as HrYearEnd | undefined;
       }
-      setPrior(priorMap);
-
-      // Cohort = active full-time employees employed the whole year, with data.
-      const cohort = roster.filter(
-        (e) => e.active && e.fullTime && isFull(e, year)
-      );
-      const pick = (k: "unitsSold" | "cashieringTickets" | "returnsPct") =>
-        cohort
-          .map((e) => yearRecs.get(e.id)?.selling?.[k])
-          .filter((v): v is number => typeof v === "number");
-      setCohortByMetric({
-        units: pick("unitsSold"),
-        cashiering: pick("cashieringTickets"),
-        returns: pick("returnsPct"),
-      });
-      setInCohort(!!me && me.active && me.fullTime && isFull(me, year));
+      setSheet(buildSheet(me, year, roster, yearRecords, ownRecords));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load the sheet.");
     } finally {
@@ -127,44 +112,36 @@ export default function SheetPage() {
     if (owner) load();
   }, [owner, load]);
 
-  // ─── Metric computation ────────────────────────────────────────────────────
-  function buildMetric(
-    key: "unitsSold" | "cashieringTickets",
-    cohortVals: number[]
-  ): MetricView {
-    const value = record?.selling?.[key] ?? null;
-    const curFull = emp ? isFull(emp, year) : false;
+  useEffect(() => {
+    if (sheet) document.title = `${sheet.emp.name} · ${year} Review`;
+  }, [sheet, year]);
 
-    const years = emp
-      ? yearValues(emp, year, { ...prior, [year]: record ?? undefined }, key)
-      : [];
-    const last = years.filter((x) => x.year < year).at(-1);
-
-    let delta: MetricView["delta"] = null;
-    let isBest = false;
-    if (curFull && typeof value === "number" && last) {
-      if (last.value > 0) {
-        delta = {
-          pct: ((value - last.value) / last.value) * 100,
-          prevYear: last.year,
-        };
-      }
-      isBest = value === Math.max(...years.map((x) => x.value));
+  async function setFinal(on: boolean) {
+    if (!sheet) return;
+    const name = sheet.emp.name;
+    const through = sheet.record?.selling?.through;
+    const question = on
+      ? `Finalize ${name}'s ${year} sheet?\n\nIt will stay exactly as it is now, no matter what changes later.${
+          stopsEarly(through, year)
+            ? `\n\nNote: the ${year} sales only run through ${shortDate(through!)}.`
+            : ""
+        }`
+      : `Unlock ${name}'s ${year} sheet?\n\nIt will go back to showing current numbers and may no longer match the copy you gave them.`;
+    if (!confirm(question)) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await updateDoc(doc(db, "hrYearEnd", `${employeeId}_${year}`), {
+        final: on
+          ? { at: new Date().toISOString(), sheet: forStorage(sheet) }
+          : deleteField(),
+      });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "That didn't save.");
+    } finally {
+      setBusy(false);
     }
-
-    // Tier only for full-year full-timers with a cohort.
-    let tier: Rung | null = null;
-    let dotPct: number | null = null;
-    if (inCohort && typeof value === "number" && cohortVals.length >= 2) {
-      const below = cohortVals.filter((v) => v < value).length;
-      const p = below / (cohortVals.length - 1);
-      tier = p >= 0.75 ? "Top" : p >= 0.5 ? "Strong" : p >= 0.25 ? "Solid" : "Developing";
-      const min = Math.min(...cohortVals);
-      const max = Math.max(...cohortVals);
-      dotPct = max > min ? ((value - min) / (max - min)) * 100 : 50;
-    }
-
-    return { value, firstYear: !curFull, tier, dotPct, delta, isBest, years };
   }
 
   // ─── Guards ────────────────────────────────────────────────────────────────
@@ -183,7 +160,7 @@ export default function SheetPage() {
       </div>
     );
   }
-  if (error || !emp) {
+  if (error || !sheet) {
     return (
       <div className="font-body text-sm text-brand-text/60">
         {error ?? "Employee not found."}{" "}
@@ -194,14 +171,8 @@ export default function SheetPage() {
     );
   }
 
+  const { emp, record, units, cashiering, storeAvgReturns } = sheet;
   const sell = record?.selling;
-  const units = buildMetric("unitsSold", cohortByMetric.units);
-  const cashiering = buildMetric("cashieringTickets", cohortByMetric.cashiering);
-  const storeAvgReturns =
-    cohortByMetric.returns.length > 0
-      ? cohortByMetric.returns.reduce((a, b) => a + b, 0) /
-        cohortByMetric.returns.length
-      : null;
 
   const comp = record?.comp;
   const compItems = comp
@@ -236,7 +207,7 @@ export default function SheetPage() {
 
   const doesBuying = emp.activities?.includes("buying");
   const doesStock = emp.activities?.includes("stock");
-  const goals = readGoals(record?.goals);
+  const goals = record?.goals ?? [];
 
   return (
     <div className="hr-sheet-wrap">
@@ -249,6 +220,32 @@ export default function SheetPage() {
           <ArrowLeft className="w-4 h-4" />
           Back to editor
         </Link>
+        {finalizedAt ? (
+          <>
+            <span className="flex items-center gap-1.5 font-body text-sm text-brand-green">
+              <Lock className="w-4 h-4" />
+              Finalized {new Date(finalizedAt).toLocaleDateString()}
+            </span>
+            <button
+              onClick={() => setFinal(false)}
+              disabled={busy}
+              className="font-body text-sm text-brand-text/60 underline hover:text-brand-text disabled:opacity-50"
+            >
+              Unlock
+            </button>
+          </>
+        ) : (
+          record && (
+            <button
+              onClick={() => setFinal(true)}
+              disabled={busy}
+              className="flex items-center gap-1.5 font-body text-sm border border-brand-cream-dark rounded px-4 py-1.5 bg-white hover:bg-brand-cream transition-colors disabled:opacity-50"
+            >
+              <Lock className="w-4 h-4" />
+              {busy ? "Finalizing…" : "Finalize"}
+            </button>
+          )
+        )}
         <button
           onClick={() => window.print()}
           className="flex items-center gap-1.5 bg-brand-green text-brand-cream font-body text-sm px-4 py-1.5 rounded hover:bg-brand-green-mid transition-colors ml-auto"
@@ -470,7 +467,7 @@ export default function SheetPage() {
             <div className="note">
               <p>{record.note}</p>
               <div className="sign">
-                — <b>John and Alex</b>
+                — <b>{sheet.signedBy}</b>
               </div>
             </div>
           )}

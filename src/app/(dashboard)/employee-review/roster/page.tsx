@@ -8,6 +8,8 @@ import {
   getDocs,
   query,
   orderBy,
+  where,
+  limit,
   doc,
   setDoc,
   deleteDoc,
@@ -19,6 +21,7 @@ import {
   type HrEmployee,
   type HrActivity,
 } from "@/lib/hr/types";
+import { shortDate } from "@/lib/hr/history";
 import { Plus, Pencil, Trash2, X } from "lucide-react";
 
 const INPUT_CLASS =
@@ -33,6 +36,7 @@ const BLANK: Omit<HrEmployee, "id"> = {
   activities: ["selling", "stock"],
   salesNames: [],
   active: true,
+  lastDay: "",
 };
 
 export default function RosterPage() {
@@ -122,6 +126,7 @@ export default function RosterPage() {
           // salesNames carries over (populated later when matching the Sales
           // Journal at import time); default [] for a new employee.
           salesNames: draft.salesNames ?? [],
+          active: !draft.lastDay,
           updatedAt: serverTimestamp(),
           ...(editing ? {} : { createdAt: serverTimestamp() }),
         },
@@ -137,13 +142,22 @@ export default function RosterPage() {
   }
 
   async function remove(emp: HrEmployee) {
-    if (
-      !confirm(
-        `Remove ${emp.name} from the roster? This does not delete any saved year-end records.`
-      )
-    )
-      return;
+    setError(null);
     try {
+      const records = await getDocs(
+        query(
+          collection(db, "hrYearEnd"),
+          where("employeeId", "==", emp.id),
+          limit(1)
+        )
+      );
+      if (!records.empty) {
+        setError(
+          `${emp.name} has saved year-end records, so they can't be deleted. If they left, edit them and fill in their last day.`
+        );
+        return;
+      }
+      if (!confirm(`Delete ${emp.name}? They have no saved records.`)) return;
       await deleteDoc(doc(db, "hrEmployees", emp.id));
       await load();
     } catch (err) {
@@ -234,6 +248,16 @@ export default function RosterPage() {
                 className={INPUT_CLASS}
               />
             </Field>
+            <Field label="Last day (leave blank if they still work here)">
+              <input
+                type="date"
+                value={draft.lastDay ?? ""}
+                onChange={(e) =>
+                  setDraft((d) => ({ ...d, lastDay: e.target.value }))
+                }
+                className={INPUT_CLASS}
+              />
+            </Field>
           </div>
 
           <div className="mt-4">
@@ -269,17 +293,6 @@ export default function RosterPage() {
                 className="accent-brand-green"
               />
               Full-time
-            </label>
-            <label className="flex items-center gap-1.5 font-body text-sm">
-              <input
-                type="checkbox"
-                checked={draft.active}
-                onChange={(e) =>
-                  setDraft((d) => ({ ...d, active: e.target.checked }))
-                }
-                className="accent-brand-green"
-              />
-              Active
             </label>
           </div>
 
@@ -318,7 +331,7 @@ export default function RosterPage() {
                 <th className="px-3 py-2 font-normal">Name</th>
                 <th className="px-3 py-2 font-normal">Activities</th>
                 <th className="px-3 py-2 font-normal">FT</th>
-                <th className="px-3 py-2 font-normal">Active</th>
+                <th className="px-3 py-2 font-normal">Status</th>
                 <th className="px-3 py-2 font-normal w-20" />
               </tr>
             </thead>
@@ -337,9 +350,13 @@ export default function RosterPage() {
                   <td className="px-3 py-2.5">{emp.fullTime ? "Yes" : "No"}</td>
                   <td className="px-3 py-2.5">
                     {emp.active ? (
-                      <span className="text-brand-green">Active</span>
+                      <span className="text-brand-green">Works here</span>
                     ) : (
-                      <span className="text-brand-text/40">Inactive</span>
+                      <span className="text-brand-text/50">
+                        {emp.lastDay
+                          ? `Left ${shortDate(emp.lastDay)}`
+                          : "Left, add last day"}
+                      </span>
                     )}
                   </td>
                   <td className="px-3 py-2.5">

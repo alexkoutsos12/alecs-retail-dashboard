@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
 import { db } from "@/lib/firebase";
@@ -10,6 +10,7 @@ import {
   getDoc,
   query,
   orderBy,
+  where,
   doc,
   setDoc,
   serverTimestamp,
@@ -19,9 +20,13 @@ import { suggestedHighlights } from "@/lib/hr/journal";
 import {
   comparisonNotes,
   comparisonYears,
+  defaultReviewYear,
+  onTeam,
+  reviewYears,
   yearValues,
   type YearRecords,
 } from "@/lib/hr/history";
+import { LEAVE_MESSAGE, useUnsavedWarning } from "@/lib/hr/useUnsavedWarning";
 import {
   readGoals,
   type HrEmployee,
@@ -31,13 +36,10 @@ import {
   type HrSellingStat,
   type HrHighlight,
 } from "@/lib/hr/types";
-import { Plus, Trash2, Check } from "lucide-react";
+import { Plus, Trash2, Check, Lock } from "lucide-react";
 
 const INPUT =
   "w-full border border-brand-cream-dark rounded px-2.5 py-1.5 text-sm bg-white text-brand-text focus:outline-none focus:border-brand-green";
-
-const THIS_YEAR = new Date().getFullYear();
-const YEARS = [THIS_YEAR, THIS_YEAR - 1, THIS_YEAR - 2];
 
 interface Draft {
   comp: HrComp;
@@ -81,7 +83,7 @@ export default function OverviewPage() {
   const [employees, setEmployees] = useState<HrEmployee[]>([]);
   const [loadingEmps, setLoadingEmps] = useState(true);
   const [empId, setEmpId] = useState("");
-  const [year, setYear] = useState(THIS_YEAR);
+  const [year, setYear] = useState(defaultReviewYear);
 
   const [draft, setDraft] = useState<Draft>(blankDraft());
   const [loadingRecord, setLoadingRecord] = useState(false);
@@ -91,9 +93,37 @@ export default function OverviewPage() {
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // Who has a finalized sheet for the year, so people who left stay listed.
+  const [finals, setFinals] = useState<{ year: number; ids: Set<string> }>({
+    year: 0,
+    ids: new Set(),
+  });
+
+  // The draft as last loaded or saved, to tell when there are unsaved changes.
+  const [savedDraft, setSavedDraft] = useState(() =>
+    JSON.stringify(blankDraft())
+  );
+  const finalized = !!history[year]?.final;
+  const dirty =
+    !!empId &&
+    !loadingRecord &&
+    !finalized &&
+    JSON.stringify(draft) !== savedDraft;
+  useUnsavedWarning(dirty);
+  const okToLeave = () => !dirty || confirm(LEAVE_MESSAGE);
+  const latestLoad = useRef(0);
+
+  const people = useMemo(
+    () =>
+      employees.filter(
+        (e) =>
+          onTeam(e, year) || (finals.year === year && finals.ids.has(e.id))
+      ),
+    [employees, year, finals]
+  );
   const selectedEmp = useMemo(
-    () => employees.find((e) => e.id === empId) ?? null,
-    [employees, empId]
+    () => people.find((e) => e.id === empId) ?? null,
+    [people, empId]
   );
   const doesBuying = selectedEmp?.activities.includes("buying") ?? false;
 
@@ -110,10 +140,9 @@ export default function OverviewPage() {
         const snap = await getDocs(
           query(collection(db, "hrEmployees"), orderBy("name"))
         );
-        const emps = snap.docs
-          .map((d) => ({ id: d.id, ...d.data() } as HrEmployee))
-          .filter((e) => e.active);
-        setEmployees(emps);
+        setEmployees(
+          snap.docs.map((d) => ({ id: d.id, ...d.data() } as HrEmployee))
+        );
       } catch (err) {
         setError(err instanceof Error ? err.message : "Failed to load roster.");
       } finally {
@@ -122,9 +151,32 @@ export default function OverviewPage() {
     })();
   }, [owner]);
 
+  useEffect(() => {
+    if (!owner) return;
+    let current = true;
+    getDocs(query(collection(db, "hrYearEnd"), where("year", "==", year)))
+      .then((snap) => {
+        if (!current) return;
+        const records = snap.docs.map((d) => d.data() as HrYearEnd);
+        setFinals({
+          year,
+          ids: new Set(
+            records.filter((rec) => rec.final).map((rec) => rec.employeeId)
+          ),
+        });
+      })
+      .catch((err) =>
+        setError(err instanceof Error ? err.message : "Failed to load records.")
+      );
+    return () => {
+      current = false;
+    };
+  }, [owner, year]);
+
   // Load the selected employee+year record
   const loadRecord = useCallback(async () => {
     if (!empId) return;
+    const thisLoad = ++latestLoad.current;
     setLoadingRecord(true);
     setError(null);
     setStatus(null);
@@ -133,6 +185,8 @@ export default function OverviewPage() {
       const snaps = await Promise.all(
         years.map((y) => getDoc(doc(db, "hrYearEnd", `${empId}_${y}`)))
       );
+      // A newer selection was made while this one was loading.
+      if (thisLoad !== latestLoad.current) return;
       setHistory(
         Object.fromEntries(
           years.map((y, i) => [y, snaps[i].data() as HrYearEnd | undefined])
@@ -141,7 +195,7 @@ export default function OverviewPage() {
       const snap = snaps[years.indexOf(year)];
       if (snap.exists()) {
         const d = snap.data() as HrYearEnd;
-        setDraft({
+        const loaded: Draft = {
           comp: {
             wages: d.comp?.wages ?? 0,
             healthEmployer: d.comp?.healthEmployer ?? 0,
@@ -160,16 +214,19 @@ export default function OverviewPage() {
           highlights: d.highlights ?? [],
           goals: readGoals(d.goals),
           note: d.note ?? "",
-        });
+        };
+        setDraft(loaded);
+        setSavedDraft(JSON.stringify(loaded));
         setRecordExists(true);
       } else {
         setDraft(blankDraft());
+        setSavedDraft(JSON.stringify(blankDraft()));
         setRecordExists(false);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load record.");
     } finally {
-      setLoadingRecord(false);
+      if (thisLoad === latestLoad.current) setLoadingRecord(false);
     }
   }, [empId, year]);
 
@@ -200,9 +257,12 @@ export default function OverviewPage() {
         updatedAt: serverTimestamp(),
       };
       // merge:true preserves `selling` (written by the Sales import, never here).
-      await setDoc(doc(db, "hrYearEnd", `${empId}_${year}`), payload, {
-        merge: true,
-      });
+      const ref = doc(db, "hrYearEnd", `${empId}_${year}`);
+      if ((await getDoc(ref)).data()?.final) {
+        throw new Error("This sheet was finalized, so nothing was saved.");
+      }
+      await setDoc(ref, payload, { merge: true });
+      setSavedDraft(JSON.stringify(draft));
       setRecordExists(true);
       setStatus("Saved.");
     } catch (err) {
@@ -309,16 +369,17 @@ export default function OverviewPage() {
           </span>
           <select
             value={empId}
-            onChange={(e) => setEmpId(e.target.value)}
+            onChange={(e) => okToLeave() && setEmpId(e.target.value)}
             className={INPUT}
             disabled={loadingEmps}
           >
             <option value="">
               {loadingEmps ? "Loading…" : "Select an employee…"}
             </option>
-            {employees.map((e) => (
+            {people.map((e) => (
               <option key={e.id} value={e.id}>
                 {e.name}
+                {finals.year === year && finals.ids.has(e.id) && " (finalized)"}
               </option>
             ))}
           </select>
@@ -329,19 +390,23 @@ export default function OverviewPage() {
           </span>
           <select
             value={year}
-            onChange={(e) => setYear(Number(e.target.value))}
+            onChange={(e) => okToLeave() && setYear(Number(e.target.value))}
             className={INPUT}
           >
-            {YEARS.map((y) => (
+            {reviewYears().map((y) => (
               <option key={y} value={y}>
                 {y}
               </option>
             ))}
           </select>
         </label>
-        {empId && (
+        {selectedEmp && (
           <span className="font-body text-xs text-brand-text/50 pb-2">
-            {recordExists ? "Editing saved record" : "New record"}
+            {finalized
+              ? "Finalized"
+              : recordExists
+                ? "Editing saved record"
+                : "New record"}
           </span>
         )}
       </div>
@@ -352,18 +417,33 @@ export default function OverviewPage() {
         </div>
       )}
 
-      {!empId ? (
+      {!selectedEmp ? (
         <div className="bg-white border-l-[3px] border-brand-green rounded p-6 text-center">
           <p className="text-brand-text/50 font-body text-sm">
             {employees.length === 0 && !loadingEmps
-              ? "No active employees yet — add them on the Roster."
-              : "Select an employee above to begin."}
+              ? "No employees yet. Add them on the Roster."
+              : empId && !loadingEmps
+                ? `${employees.find((e) => e.id === empId)?.name ?? "This person"} isn't on the ${year} list. Pick someone else, or another year.`
+                : "Select an employee above to begin."}
           </p>
         </div>
       ) : loadingRecord ? (
         <p className="text-brand-text/50 font-body text-sm">Loading record…</p>
       ) : (
-        <div className="space-y-5">
+        <fieldset disabled={finalized} className="space-y-5 min-w-0">
+          {finalized && (
+            <div className="bg-white border-l-[3px] border-brand-green rounded p-4 font-body text-sm text-brand-text/70 flex flex-wrap items-center gap-2">
+              <Lock className="w-4 h-4 text-brand-green" />
+              This sheet is finalized, so it can&apos;t be edited.
+              <Link
+                href={`/employee-review/sheet/${empId}/${year}`}
+                className="text-brand-green underline"
+              >
+                Open the sheet
+              </Link>
+            </div>
+          )}
+
           {/* COMPENSATION */}
           <Section title="Total compensation">
             <div className="grid grid-cols-2 gap-4">
@@ -634,28 +714,34 @@ export default function OverviewPage() {
           </Section>
 
           {/* Save bar */}
-          <div className="sticky bottom-0 bg-brand-cream pt-3 pb-1 flex items-center gap-3">
-            <button
-              onClick={save}
-              disabled={saving}
-              className="bg-brand-green text-brand-cream font-body text-sm px-5 py-2 rounded hover:bg-brand-green-mid transition-colors disabled:opacity-50"
-            >
-              {saving ? "Saving…" : "Save record"}
-            </button>
-            {status && (
-              <span className="flex items-center gap-1 font-body text-sm text-brand-green">
-                <Check className="w-4 h-4" />
-                {status}
-              </span>
-            )}
-            <Link
-              href={`/employee-review/sheet/${empId}/${year}`}
-              className="ml-auto flex items-center gap-1.5 font-body text-sm border border-brand-cream-dark rounded px-4 py-2 bg-white hover:bg-brand-cream transition-colors"
-            >
-              Preview sheet →
-            </Link>
-          </div>
-        </div>
+          {!finalized && (
+            <div className="sticky bottom-0 bg-brand-cream pt-3 pb-1 flex items-center gap-3">
+              <button
+                onClick={save}
+                disabled={saving}
+                className="bg-brand-green text-brand-cream font-body text-sm px-5 py-2 rounded hover:bg-brand-green-mid transition-colors disabled:opacity-50"
+              >
+                {saving ? "Saving…" : "Save record"}
+              </button>
+              {dirty ? (
+                <span className="font-body text-sm text-amber-700">
+                  Unsaved changes
+                </span>
+              ) : status && (
+                <span className="flex items-center gap-1 font-body text-sm text-brand-green">
+                  <Check className="w-4 h-4" />
+                  {status}
+                </span>
+              )}
+              <Link
+                href={`/employee-review/sheet/${empId}/${year}`}
+                className="ml-auto flex items-center gap-1.5 font-body text-sm border border-brand-cream-dark rounded px-4 py-2 bg-white hover:bg-brand-cream transition-colors"
+              >
+                Preview sheet →
+              </Link>
+            </div>
+          )}
+        </fieldset>
       )}
     </div>
   );
