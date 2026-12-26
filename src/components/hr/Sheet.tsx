@@ -324,6 +324,11 @@ function MetricBlock({
 }) {
   // The year row already shows the change, unless last year is missing.
   const delta = m.years.at(-1)?.pct === undefined ? m.delta : null;
+  // Sales only go back a few years, so say how many this is the best of. A
+  // missing year in between would make the claim unproven.
+  const span = m.years.length;
+  const isBest =
+    m.isBest && m.years[span - 1].year - m.years[0].year === span - 1;
   return (
     <div className="metric">
       <div className="mtop">
@@ -351,7 +356,7 @@ function MetricBlock({
           ))}
         </div>
       )}
-      {(delta || m.isBest) && (
+      {(delta || isBest) && (
         <div className="trend">
           {delta && (
             <span>
@@ -361,7 +366,7 @@ function MetricBlock({
               </span>
             </span>
           )}
-          {m.isBest && <span className="star">★ Your personal best</span>}
+          {isBest && <span className="star">★ Best in {span} years</span>}
         </div>
       )}
       {m.tier && m.dotPct != null && (
