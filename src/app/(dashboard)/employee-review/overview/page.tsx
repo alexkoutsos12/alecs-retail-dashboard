@@ -69,6 +69,17 @@ function money(n: number) {
   return `$${(n || 0).toLocaleString("en-US")}`;
 }
 
+const MONTHS_SHORT = [
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+function fmtDate(d?: string) {
+  if (!d) return "";
+  const [y, m, day] = d.split("-");
+  if (!y || !m || !day) return d;
+  return `${MONTHS_SHORT[Number(m) - 1]} ${Number(day)}, ${y}`;
+}
+
 export default function OverviewPage() {
   const { user, loading: authLoading } = useAuth();
   const owner = isHrOwner(user?.uid);
@@ -206,6 +217,30 @@ export default function OverviewPage() {
     (draft.comp.profitSharing || 0) +
     (draft.comp.ptoPayout || 0);
 
+  // Highlights auto-suggested from the imported sales data — the owner chooses
+  // which to add, and can edit them afterward like any highlight.
+  const suggestions: HrHighlight[] = [];
+  if (draft.selling?.biggestSale) {
+    suggestions.push({
+      cap: "Biggest single sale",
+      value: money(draft.selling.biggestSale),
+      detail: fmtDate(draft.selling.biggestSaleDate),
+    });
+  }
+  if (draft.selling?.standoutMonth) {
+    suggestions.push({
+      cap: "Standout month",
+      value: draft.selling.standoutMonth,
+      detail: draft.selling.standoutMonthUnits
+        ? `${draft.selling.standoutMonthUnits.toLocaleString()} pairs — your strongest month`
+        : "",
+    });
+  }
+  const existingHl = new Set(draft.highlights.map((h) => `${h.cap}|${h.value}`));
+  const openSuggestions = suggestions.filter(
+    (s) => !existingHl.has(`${s.cap}|${s.value}`)
+  );
+
   function setComp(k: keyof HrComp, v: number) {
     setDraft((d) => ({ ...d, comp: { ...d.comp, [k]: v } }));
   }
@@ -219,6 +254,9 @@ export default function OverviewPage() {
       ...d,
       highlights: [...d.highlights, { cap: "", value: "", detail: "" }],
     }));
+  }
+  function addSuggested(h: HrHighlight) {
+    setDraft((d) => ({ ...d, highlights: [...d.highlights, h] }));
   }
   function setHighlight(i: number, patch: Partial<HrHighlight>) {
     setDraft((d) => ({
@@ -476,10 +514,26 @@ export default function OverviewPage() {
               <AddButton label="Add highlight" onClick={addHighlight} />
             }
           >
+            {openSuggestions.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 mb-3">
+                <span className="font-body text-xs text-brand-text/40">
+                  Suggested from sales:
+                </span>
+                {openSuggestions.map((s, i) => (
+                  <button
+                    key={i}
+                    onClick={() => addSuggested(s)}
+                    className="font-body text-xs border border-brand-cream-dark rounded-full px-3 py-1 bg-white hover:bg-brand-cream transition-colors"
+                  >
+                    + {s.cap}: {s.value}
+                  </button>
+                ))}
+              </div>
+            )}
             {draft.highlights.length === 0 ? (
               <p className="font-body text-sm text-brand-text/40">
-                None yet. Biggest sale and standout month will be suggested from
-                the import; add a written one for what the numbers miss.
+                None yet. Add the suggested ones above, or write your own — like
+                a &ldquo;beyond the numbers&rdquo; card for what the stats miss.
               </p>
             ) : (
               <div className="space-y-3">
@@ -556,10 +610,23 @@ export default function OverviewPage() {
             action={<AddButton label="Add goal" onClick={addGoal} />}
           >
             {draft.goals.length === 0 ? (
-              <p className="font-body text-sm text-brand-text/40">
-                None yet. Pick a type so capacity players get “Sustain” or
-                “Develop others,” not just “sell more.”
-              </p>
+              <div className="font-body text-sm text-brand-text/50">
+                <p className="mb-2">
+                  Pick a goal type, then write the specifics. The type sets the
+                  tone — so a capacity player gets &ldquo;Sustain,&rdquo; not
+                  &ldquo;sell more&rdquo;:
+                </p>
+                <ul className="space-y-1">
+                  {HR_GOAL_TYPES.map((t) => (
+                    <li key={t.id}>
+                      <span className="font-semibold text-brand-text/70">
+                        {t.label}
+                      </span>{" "}
+                      — {t.desc}
+                    </li>
+                  ))}
+                </ul>
+              </div>
             ) : (
               <div className="space-y-3">
                 {draft.goals.map((g, i) => (
@@ -597,6 +664,9 @@ export default function OverviewPage() {
                         />
                       </Field>
                     </div>
+                    <p className="font-body text-xs text-brand-text/50 mt-1.5">
+                      {HR_GOAL_TYPES.find((t) => t.id === g.type)?.desc}
+                    </p>
                     <div className="flex items-end gap-3 mt-3">
                       <div className="flex-1">
                         <Field label="Detail">

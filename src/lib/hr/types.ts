@@ -80,13 +80,37 @@ export type HrGoalType =
   | "own"
   | "steady";
 
-export const HR_GOAL_TYPES: { id: HrGoalType; label: string }[] = [
-  { id: "grow", label: "Grow" },
-  { id: "sustain", label: "Sustain" },
-  { id: "develop", label: "Develop others" },
-  { id: "master", label: "Master" },
-  { id: "own", label: "Own" },
-  { id: "steady", label: "Steady" },
+export const HR_GOAL_TYPES: { id: HrGoalType; label: string; desc: string }[] = [
+  {
+    id: "grow",
+    label: "Grow",
+    desc: "Raise a number — push a metric higher. For people with room to grow.",
+  },
+  {
+    id: "sustain",
+    label: "Sustain",
+    desc: "Hold an elite level. For a top performer at capacity — keep up your pace, not do more.",
+  },
+  {
+    id: "develop",
+    label: "Develop others",
+    desc: "Mentor and coach teammates; share what works. Turns a strong performer into a force multiplier.",
+  },
+  {
+    id: "master",
+    label: "Master",
+    desc: "Deepen expertise — a new brand, specialty or medical fittings, deeper product knowledge.",
+  },
+  {
+    id: "own",
+    label: "Own",
+    desc: "Take the lead on a section, a brand, or the floor during a key season — more ownership.",
+  },
+  {
+    id: "steady",
+    label: "Steady",
+    desc: "Consistency — keep returns low and stay strong through the slow months. Reliability over peaks.",
+  },
 ];
 
 export interface HrGoal {
