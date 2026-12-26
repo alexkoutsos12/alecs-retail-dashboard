@@ -13,7 +13,7 @@ import {
 import { db } from "@/lib/firebase";
 import { appModules } from "@/lib/modules";
 import { useAuth } from "@/lib/auth-context";
-import { visibleModules } from "@/lib/permissions";
+import { visibleModules, withUid } from "@/lib/permissions";
 
 interface ReportRow {
   id: string;
@@ -65,10 +65,14 @@ function SkeletonCard() {
 }
 
 export default function HomePage() {
-  const { userData } = useAuth();
+  const { userData, user } = useAuth();
+  const perms = useMemo(
+    () => withUid(userData, user?.uid),
+    [userData, user]
+  );
   const mods = useMemo(
-    () => visibleModules(userData, appModules),
-    [userData]
+    () => visibleModules(perms, appModules),
+    [perms]
   );
   const [recentImports, setRecentImports] = useState<ReportRow[]>([]);
   const [moduleStats, setModuleStats] = useState<Record<string, ModuleStats>>(
@@ -90,7 +94,7 @@ export default function HomePage() {
       // Last 5 imports — for viewers, scope to modules they can see so
       // Firestore rules don't reject the whole query. Admins get the
       // unfiltered list across every module.
-      const visibleIds = visibleModules(userData, appModules).map(
+      const visibleIds = visibleModules(perms, appModules).map(
         (m) => m.firestoreModule
       );
       const needsScope = userData?.role === "viewer";
@@ -117,7 +121,7 @@ export default function HomePage() {
       // Per-module stats from most recent import (only for modules this
       // user can see, so viewers don't hit denied reads).
       const statsMap: Record<string, ModuleStats> = {};
-      for (const mod of visibleModules(userData, appModules)) {
+      for (const mod of visibleModules(perms, appModules)) {
         const modSnap = await getDocs(
           query(
             reportsRef,

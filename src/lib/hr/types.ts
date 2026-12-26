@@ -1,0 +1,110 @@
+// Data model for the Employee Review (HR) module.
+//
+// Two Firestore collections, both locked to the owner UIDs:
+//   hrEmployees/{employeeId}          — the roster (one doc per person)
+//   hrYearEnd/{employeeId}_{year}     — one doc per person per year
+//
+// Comp and retirement are hand-entered each year. Selling metrics are derived
+// from the RICS Sales Journal at import time and stored as aggregates (the raw
+// journal is never persisted here).
+
+export type HrActivity = "selling" | "stock" | "buying";
+
+export const HR_ACTIVITIES: { id: HrActivity; label: string }[] = [
+  { id: "selling", label: "Selling" },
+  { id: "stock", label: "Stock" },
+  { id: "buying", label: "Buying" },
+];
+
+/** One employee on the roster. */
+export interface HrEmployee {
+  id: string;
+  name: string; // display name, e.g. "Jordan Bennett"
+  title: string; // job title, e.g. "Senior Associate"
+  hireDate: string; // YYYY-MM-DD
+  fullTime: boolean; // only full-timers enter the tier comparison cohort
+  activities: HrActivity[]; // which activities this person does
+  /**
+   * Name(s) exactly as they appear in the RICS Sales Journal
+   * ("Sales: X" / "by Cashier: Y"), used to match journal rows to this
+   * employee. A person may have more than one spelling over the years.
+   */
+  salesNames: string[];
+  active: boolean;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+/** Compensation — hand-entered each year. */
+export interface HrComp {
+  wages: number;
+  healthEmployer: number; // employer-paid portion of health insurance
+  retirement: number; // employer 401(k) contribution this year
+  profitSharing: number;
+}
+
+/** Retirement snapshot — hand-entered from the plan provider. */
+export interface HrRetirement {
+  balance: number; // year-end 401(k) balance
+  employerToDate: number; // total employer contributions to date
+}
+
+/** Selling metrics — derived from the Sales Journal at import. */
+export interface HrSellingStat {
+  unitsSold: number;
+  cashieringTickets: number;
+  returnsPct: number; // returns as a share of their sales
+  unitsPrev?: number; // prior year, for the trend
+  cashieringPrev?: number;
+  unitsBest?: number; // personal best + the year it happened
+  unitsBestYear?: number;
+  cashieringBest?: number;
+  cashieringBestYear?: number;
+}
+
+export type HrGoalType =
+  | "grow"
+  | "sustain"
+  | "develop"
+  | "master"
+  | "own"
+  | "steady";
+
+export const HR_GOAL_TYPES: { id: HrGoalType; label: string }[] = [
+  { id: "grow", label: "Grow" },
+  { id: "sustain", label: "Sustain" },
+  { id: "develop", label: "Develop others" },
+  { id: "master", label: "Master" },
+  { id: "own", label: "Own" },
+  { id: "steady", label: "Steady" },
+];
+
+export interface HrGoal {
+  type: HrGoalType;
+  title: string;
+  detail: string;
+}
+
+export interface HrHighlight {
+  cap: string; // e.g. "Biggest single sale"
+  value: string; // e.g. "$890"
+  detail: string;
+  written?: boolean; // owner-written "beyond the numbers" card
+}
+
+/** One employee's year-end record. */
+export interface HrYearEnd {
+  id: string; // `${employeeId}_${year}`
+  employeeId: string;
+  year: number;
+  comp: HrComp;
+  retirement: HrRetirement;
+  selling?: HrSellingStat;
+  stockRecognition?: string;
+  buyingCategories?: string[];
+  buyingRecognition?: string;
+  highlights: HrHighlight[];
+  goals: HrGoal[];
+  note: string;
+  updatedAt?: unknown;
+}

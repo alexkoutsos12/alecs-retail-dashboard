@@ -6,7 +6,7 @@ import { useAuth } from "@/lib/auth-context";
 import Sidebar from "./sidebar";
 import { Menu } from "lucide-react";
 import { appModules } from "@/lib/modules";
-import { canAccessModule, canAccessSettings } from "@/lib/permissions";
+import { canAccessModule, canAccessSettings, withUid } from "@/lib/permissions";
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const { user, userData, loading } = useAuth();
@@ -42,7 +42,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     );
     if (!mod) return;
 
-    if (!canAccessModule(userData, mod.id)) {
+    if (!canAccessModule(withUid(userData, user.uid), mod.id)) {
       router.replace("/");
     }
   }, [pathname, userData, user, loading, router]);

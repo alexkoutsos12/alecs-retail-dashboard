@@ -12,11 +12,13 @@
 //              below; auth-context migrates the doc to "admin" on next
 //              sign-in, after which this branch is unused.
 
-import type { AppModule, NavItem } from "@/lib/modules";
+import { appModules, type AppModule, type NavItem } from "@/lib/modules";
 
 export interface UserPermissions {
   role: "admin" | "viewer" | "manager";
   allowedModules?: string[];
+  /** Firebase Auth uid — required to gate owner-only modules. */
+  uid?: string;
 }
 
 function isAdminLike(user: UserPermissions | null): boolean {
@@ -25,11 +27,30 @@ function isAdminLike(user: UserPermissions | null): boolean {
   return user?.role === "admin" || user?.role === "manager";
 }
 
+/**
+ * Attach a Firebase Auth uid to a user/permissions object so owner-only
+ * modules can be gated. Call this at the gate sites that must honor uid
+ * (sidebar, home, route guard), e.g. `withUid(userData, user?.uid)`.
+ */
+export function withUid(
+  user: UserPermissions | null,
+  uid: string | null | undefined
+): UserPermissions | null {
+  if (!user) return null;
+  return { ...user, uid: uid ?? undefined };
+}
+
 export function canAccessModule(
   user: UserPermissions | null,
   moduleId: string
 ): boolean {
   if (!user) return false;
+  const mod = appModules.find((m) => m.id === moduleId);
+  // Owner-only modules (e.g. HR) are gated PURELY by uid — admin role does
+  // not grant access, and an empty ownerUids list means nobody.
+  if (mod?.ownerUids) {
+    return !!user.uid && mod.ownerUids.includes(user.uid);
+  }
   if (isAdminLike(user)) return true;
   if (user.role === "viewer") {
     return (user.allowedModules ?? []).includes(moduleId);

@@ -6,7 +6,7 @@ import { signOut } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { useAuth } from "@/lib/auth-context";
 import { appModules } from "@/lib/modules";
-import { visibleModules, visibleNavItems } from "@/lib/permissions";
+import { visibleModules, visibleNavItems, withUid } from "@/lib/permissions";
 import {
   Home,
   Upload,
@@ -19,6 +19,7 @@ import {
   Percent,
   Footprints,
   Boxes,
+  Award,
   Settings,
   LogOut,
   X,
@@ -37,6 +38,7 @@ const ICON_MAP: Record<string, LucideIcon> = {
   Percent,
   Footprints,
   Boxes,
+  Award,
 };
 
 interface SidebarProps {
@@ -98,7 +100,7 @@ export default function Sidebar({ mobileOpen, onMobileClose }: SidebarProps) {
         </div>
 
         {/* Module sections — driven by appModules registry, filtered by user role */}
-        {visibleModules(userData, appModules).map((mod) => (
+        {visibleModules(withUid(userData, user?.uid), appModules).map((mod) => (
           <div key={mod.id}>
             <p className="px-2 text-[10px] uppercase tracking-wider text-brand-cream/40 font-body mb-1">
               {mod.name}

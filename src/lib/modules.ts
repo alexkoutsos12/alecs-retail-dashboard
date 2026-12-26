@@ -2,6 +2,8 @@
 // Adding a new module: add one entry to this array.
 // The home page and sidebar update automatically.
 
+import { HR_OWNER_UIDS } from "@/lib/hr/access";
+
 export interface NavItem {
   label: string;
   href: string;
@@ -16,6 +18,12 @@ export interface AppModule {
   navItems: NavItem[];
   importRoute: string;
   reportRoutes: { label: string; href: string }[];
+  /**
+   * Owner-only modules (e.g. HR). When set, access is gated PURELY by this
+   * list of Firebase Auth uids — admin role does NOT grant access, and an
+   * empty list means nobody. Leave undefined for normal role-gated modules.
+   */
+  ownerUids?: string[];
 }
 
 export const appModules: AppModule[] = [
@@ -258,6 +266,34 @@ export const appModules: AppModule[] = [
         label: "Active Incentives →",
         href: "/perk-inventory/active-incentives",
       },
+    ],
+  },
+  {
+    // Owner-only HR module — gated purely by uid (see ownerUids). Admin role
+    // does NOT grant access. Data lives in hrEmployees / hrYearEnd, locked by
+    // firestore.rules to the same uids.
+    id: "employee-review",
+    name: "Employee Review",
+    description:
+      "Year-end per-employee overview — compensation, performance, and recognition.",
+    firestoreModule: "employee-review",
+    ownerUids: HR_OWNER_UIDS,
+    navItems: [
+      {
+        label: "Overview",
+        href: "/employee-review/overview",
+        icon: "Award",
+      },
+      { label: "Roster", href: "/employee-review/roster", icon: "Users" },
+      {
+        label: "Import Sales",
+        href: "/employee-review/import",
+        icon: "Upload",
+      },
+    ],
+    importRoute: "/employee-review/import",
+    reportRoutes: [
+      { label: "Overview →", href: "/employee-review/overview" },
     ],
   },
 ];

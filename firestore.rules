@@ -38,6 +38,14 @@ service cloud.firestore {
     function canSeeModule(mod) {
       return isAdminLike() || (isViewer() && mod in allowedModules());
     }
+    // Owner-only HR access — gated PURELY by uid. Admin role does NOT grant
+    // this. Keep this list in sync with HR_OWNER_UIDS in src/lib/hr/access.ts.
+    function isHrOwner() {
+      return isSignedIn() && request.auth.uid in [
+        'lkjGb5hhKfa4101XrCDWwIoD1md2', // Alex Koutsos
+        't9CrdZaTrCY02va9gLkWmERU5Ka2'  // John Koutsos
+      ];
+    }
 
     // Users: self-read/write; admins can read/write anyone.
     match /users/{uid} {
@@ -59,6 +67,16 @@ service cloud.firestore {
 
     match /transactions/{txnId} {
       allow read, write: if isSignedIn();
+    }
+
+    // HR (Employee Review) — owner-only. Compensation, performance and
+    // retirement data. Locked to the HR owner uids; even dashboard admins
+    // are denied unless their uid is in isHrOwner().
+    match /hrEmployees/{employeeId} {
+      allow read, write: if isHrOwner();
+    }
+    match /hrYearEnd/{docId} {
+      allow read, write: if isHrOwner();
     }
 
     // Allowlist: only admin can list / write. Any signed-in user may
